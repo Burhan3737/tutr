@@ -12,40 +12,47 @@ rebuilt round it, and the seven page-side known defects are fixed.
 
 ## Themes
 
-The design has one look in several lights, chosen in the app from **⋯ → Theme** and applied at once (no restart, no
-reload). `theme.js` runs in `<head>` before anything is drawn, reads the choice (`localStorage` key `theme`, per
-browser) and sets `<html data-theme="<id>" data-mode="light|dark">`.
+The design has one look in many lights, chosen in the app from **⋯ → Theme** and applied at once (no restart, no
+reload). No theme is a hand-written palette: `style.css` §2 holds only the design's two lights, Day (`:root`,
+`[data-mode="light"]`) and Night (`[data-mode="dark"]`), and `theme.js` computes every other theme from one of them.
 
-| Theme | Mode | What changes |
+A theme is four settings:
+
+| Setting | Values | What it does |
 |---|---|---|
-| Auto (default) | follows the system | Day or Night by `prefers-color-scheme`; their high-contrast versions when `prefers-contrast: more` |
-| Day | light | the original "bay lit" tokens (DESIGN §5.1) |
-| Night | dark | the original "bay at night" tokens |
-| Day, high contrast | light | darker ink and rules, brighter paper, firmer edges on white light; body text 15:1, faintest text 9:1 |
-| Night, high contrast | dark | near-black room, brighter ink, brighter white light and edges; every text pair at 7:1 or more |
-| Dusk | light | a dimmer, less saturated honey with a warmer white light, for less glare; all text at AA |
-| Sodium | dark | a deep orange low-pressure-sodium night: orange lamps, keys and slide glow |
+| mode | light, dark | starts from Day or Night |
+| room | amber, orange, red, rose, plum, lilac, indigo, blue, teal, green, olive, neutral | turns every surface, ink, rule and shadow to that hue in OKLCH, keeping each colour's lightness, so the light/dark structure of the design stays exactly as it was; neutral keeps amber's hue at 12% of its colour; at night the room's colour is strengthened (×1.7) so it shows |
+| lamp | the same, without neutral | turns the lamps, the main (go) key, the lamp rings and, at night, the glow round the slide, the pool of light and the bed's dots |
+| contrast | soft, standard, high | pushes surfaces and ink together (soft: dimmer paper, slightly lighter ink, less colour) or apart (high), and weakens or strengthens shadows and edges |
 
-How it is built: `style.css` §2 holds one token block per theme. Day's block also matches `:root`, and the other themes
-override only what differs from Day or Night, so the layout, the materials and the white-light rule stay the same. The
-dozen rules that differed between light and dark (ink-dot rims, the cue beam at night, the fault red in light) read
-`:root[data-mode=…]` instead of the media query. `visuals.js` picks the plot palette and the Mermaid colours by mode
-and switches on the `themechange` event. Each swatch in the Theme dialog carries its own `data-theme`, so it is
-drawn in that theme's real tokens whatever the page is in.
+After computing, every text/background pair is checked against WCAG ratios and the moving side's lightness nudged
+until it passes (ink on bay, paper and well 7:1, 12:1 at high contrast; secondary ink 4.5:1, 7:1 at high; key ink,
+lit ink, band ink and window ink 7:1; ink on the go key 4.5:1, 7:1 at high). So any combination, including one the
+student makes, stays legible; the suite checks every named theme and a spread of made ones.
 
-To add a theme: add it to `THEMES` in `theme.js` (id, name, mode, one-line note), add its id to the Day or Night
-selector list in `style.css` §2 and a block with its overrides after the others, and add its name to
-`tests/e2e/specs/01-navigation/theme.spec.ts`.
+`theme.js` runs in `<head>` before anything is drawn. It reads Day and Night from the stylesheet (CSSOM), works out the
+chosen theme, and sets `<html data-theme="<id>" data-mode="light|dark">` plus the computed tokens as inline custom
+properties. Day and Night themselves set none, so they are exactly the stylesheet's colours. The choice is kept per
+browser (`localStorage` `theme`; the student's own settings in `themeCustom`), followed by other tabs, and announced
+with a `themechange` event: `visuals.js` switches the plot palette and Mermaid colours by mode on it, and the Theme
+dialog redraws. The dialog's swatches and colour chips are drawn with the same engine (`TutrTheme.look()`), so each
+shows exactly the colours it would give.
+
+The named themes are saved settings (`THEMES` in `theme.js`): Auto; light: Day, Day high contrast, Dusk (soft),
+Paper (neutral), Cleanroom (blue/blue), Sage (green/green), Rose (rose/rose), Lilac (lilac/lilac); dark: Night, Night
+high contrast, Sodium (orange/orange), Graphite (neutral), Indigo (indigo, amber lamps), Lagoon (teal/teal), Forest
+(green, olive lamps), Plum (plum/plum), Safelight (red/red). To add one, add a line there; to add a colour, add a hue
+to `HUES`. Nothing else changes.
 
 ## Files
 
 | File | What |
 |---|---|
-| `theme.js` | the themes (above) |
+| `theme.js` | the theme engine and the named themes (above) |
 | `index.html` | the rail with the design's own icons (lot list, die-grid brand with its centre die lit, reticle search, three alignment ticks), the die-grid favicon on `#c47f12` (`rx="8"`), the menu with lamp checkboxes, the dialogs (a drawn × close key), the Archivo preload, `world.js` before `app.js` |
 | `world.js` (new, ~19 KB) | the world's objects: icons, alignment marks and their motion, the field map, the thin-film colour scale (`oxide`) and contrast pick (`textOn`), the die-fitting layout (memoised), the wafer SVG (dies as links, ink dots, scribed pass marks, the dashed scope bracket and its tab), the chuck, the small wafer of a course link, the cue brackets, the beam |
 | `app.js` | classic's app, transformed screen by screen (below); the fixes |
-| `style.css` | one file in the design's order: fonts, tokens (one block per theme), base, materials, keys, rail and session bar, home and the wafer, course, viewer, sidebar, station and thread, drawings and cues, ask area / voice / dictation, practice and review, dialogs / menu / search / toast, motion, phone, the station's container query, reduced motion, print |
+| `style.css` | one file in the design's order: fonts, tokens (Day and Night), base, materials, keys, rail and session bar, home and the wafer, course, viewer, sidebar, station and thread, drawings and cues, ask area / voice / dictation, practice and review, dialogs / menu / search / toast, motion, phone, the station's container query, reduced motion, print |
 | `visuals.js` | plots in the design's two palettes (light / dark, chosen by the theme's mode), Mermaid on the `base` theme with the design's theme variables and Archivo |
 | `drafts.js`, `pcm-worklet.js` | unchanged copies |
 | `fonts/` | Archivo (OFL), vendored by the designer |

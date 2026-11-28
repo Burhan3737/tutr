@@ -29,8 +29,11 @@ next test covers.
 
 The look is **Yellow Room**: you study in an amber-lit lab where colour falls only on what you're studying (the
 design and how it was built: [docs/design/](docs/design/DESIGN.md)). Its colours and contrast can be changed at any
-time in the app, from **⋯ → Theme**: Auto (follows your system's light/dark setting), Day, Night, high-contrast Day
-and Night, Dusk and Sodium. The choice is kept in each browser, so a phone and a laptop can differ.
+time in the app, from **⋯ → Theme**: Auto (follows your system's light/dark setting), seventeen named themes (light:
+Day, Day high contrast, Dusk, Paper, Cleanroom, Sage, Rose, Lilac; dark: Night, Night high contrast, Sodium, Graphite,
+Indigo, Lagoon, Forest, Plum, Safelight), or your own: light or dark, any of twelve room colours, eleven lamp colours
+and three contrast levels. Every theme is computed from the design's own Day and Night colours and checked to stay
+readable. The choice is kept in each browser, so a phone and a laptop can differ.
 
 To keep your library somewhere else, skip the copy by pointing at it first: put `{"library": "D:/study"}` in
 `config.json` at the repo root (a relative path is relative to the repo), or set the `STUDY_HUB_ROOT` environment

@@ -10,10 +10,11 @@
 @font-face { font-family: "Hand"; src: url("vendor/fonts/Caveat.ttf") format("truetype"); font-weight: 400 700; font-display: block; }
 
 /* ================================================================ 2. tokens
-   One palette per theme (theme.js sets <html data-theme data-mode>). Day and Night are the design's two lights;
-   the others start from one of them and change only colours and contrast. A swatch in the Theme dialog carries its
-   own data-theme, so it shows that palette whatever the page is in. */
-:root, [data-theme="day"], [data-theme="day-contrast"], [data-theme="dusk"] {
+   The design's two lights, Day (light) and Night (dark), picked by <html data-mode>. Every other theme is computed
+   from one of them by theme.js (room colour, lamp colour, contrast) and set as inline custom properties on <html>, so
+   these two blocks are the only palette written by hand. A swatch in the Theme dialog carries its own data-mode and
+   computed properties, so it shows its palette whatever the page is in. */
+:root, [data-mode="light"] {
   --bay: #EDD9B5; --bay-2: #E9D3AD; --bed: #E1C8A2; --bed-2: #D7BC93; --lip: #E7D0AA;
   --paper: #F5E6C9; --paper-2: #F0DDBC; --paper-3: #EBD6B5; --well: #F7EACE;
   --ink: #302318; --ink-2: #6A5540; --ink-3: #8A755C;
@@ -26,6 +27,7 @@
   --key-top: #FBF1DD; --key-bot: #EEDDBE; --key-ink: #302318;
   --bezel: #3E3022; --bezel-hi: #66553F; --bezel-lo: #1E160D;
   --go: #C47F12; --go-hi: #E7A443; --go-ink: #302318; --go-glow: rgba(242, 166, 53, .45); --go-bezel: #302318;
+  --go-hover: #FFD58A; --go-sheen: rgba(255, 236, 190, .55); --lamp-ring: rgba(120, 70, 0, .38); --ink-ring: rgba(245, 169, 57, .58);
   --window: #F2E1C1; --window-lit: #FFFFFF; --window-ink: #2B2118;
   --chuck: #3B2E20; --chuck-hi: #5A4834;
   --fault-bg: #24180E; --fault: #FF5A48; --fault-lamp: #FF4433;
@@ -46,7 +48,7 @@
   --top: 56px; --panel: 440px;
   color-scheme: light;
 }
-[data-theme="night"], [data-theme="night-contrast"], [data-theme="sodium"] {
+[data-mode="dark"] {
   --bay: #18110B; --bay-2: #1D150E; --bed: #0F0A06; --bed-2: #150F0A; --lip: #1A130C;
   --paper: #241C14; --paper-2: #2D251B; --paper-3: #1B150F; --well: #1D1610;
   --ink: #EDE0C8; --ink-2: #C0AA8D; --ink-3: #998265;
@@ -72,75 +74,6 @@
   --slide-shadow: 0 0 0 1px rgba(255, 210, 140, .10), 0 0 60px 22px rgba(242, 166, 53, .17), 0 0 210px 70px rgba(242, 166, 53, .08);
   --keyline: rgba(255, 240, 215, .22); --keyline-out: transparent;
   color-scheme: dark;
-}
-/* The other lights. Each sets only what differs from its base (Day for light themes, Night for dark ones); the
-   room, the materials, the white-light rule and every layout stay exactly as they are. */
-[data-theme="day-contrast"] {
-  --bay: #F2E2C2; --bay-2: #EEDCBA; --bed: #E3CCA6; --bed-2: #D8BF96; --lip: #EAD5AF;
-  --paper: #FFF8E9; --paper-2: #FAEDD4; --paper-3: #F4E3C4; --well: #FFFCF4;
-  --ink: #120B04; --ink-2: #3A2A19; --ink-3: #54402C;
-  --rule: #8C7454; --rule-2: #5A4630;
-  --lo: rgba(52, 32, 8, .48); --lo-soft: rgba(52, 32, 8, .30); --shade: rgba(52, 32, 8, .36);
-  --lamp-rim: #8A5204; --lamp-off: #B39670;
-  --lit-edge: rgba(36, 22, 6, .80); --band-edge: rgba(36, 22, 6, .55);
-  --key-top: #FFFCF3; --key-bot: #F2E2C4; --key-ink: #120B04;
-  --go: #E09A2C; --go-hi: #F2B456; --go-ink: #120B04; --go-bezel: #120B04;
-  --window: #FBEFD8; --window-ink: #120B04;
-  --pass: #135C2E;
-  --amber-line: #6A420E;
-  --grid-dot: rgba(80, 50, 15, .16);
-  --keyline: rgba(255, 255, 255, .9); --keyline-out: rgba(52, 32, 8, .38);
-  --bk-ink: #120B04;
-}
-[data-theme="night-contrast"] {
-  --bay: #0B0805; --bay-2: #100B07; --bed: #050302; --bed-2: #0A0705; --lip: #0E0A06;
-  --paper: #18120C; --paper-2: #221A11; --paper-3: #130E09; --well: #100C08;
-  --ink: #FFF7E8; --ink-2: #EBD9BC; --ink-3: #CDB693;
-  --rule: #6E5A44; --rule-2: #A08868;
-  --hi: rgba(255, 220, 160, .16);
-  --lit: #5C554A; --lit-ink: #FFFFFF; --lit-edge: rgba(255, 244, 225, .70); --lit-glow: rgba(255, 244, 225, .22);
-  --band: #5C554A; --band-ink: #FFFFFF; --band-edge: rgba(255, 244, 225, .45);
-  --key-top: #2B2219; --key-bot: #1F1810; --key-ink: #FFF7E8;
-  --go: #F2B046; --go-hi: #FFD27A; --go-ink: #0B0805;
-  --window: #0F0D0B; --window-lit: #1A1815; --window-ink: #FFF7EC;
-  --amber-line: #F0B460;
-  --keyline: rgba(255, 240, 215, .45);
-  --bk-ink: #FFF7E8; --bk-paper: #0B0805;
-}
-[data-theme="dusk"] {
-  --bay: #D8C6A5; --bay-2: #D3C09F; --bed: #CAB592; --bed-2: #C0AA85; --lip: #D1BD9A;
-  --paper: #E5D5B7; --paper-2: #DECCAC; --paper-3: #D8C5A4; --well: #EBDDC2;
-  --ink: #281D13; --ink-2: #554331; --ink-3: #66533F;
-  --rule: #B5A080; --rule-2: #998262;
-  --hi: rgba(255, 248, 232, .55);
-  --lit: #F7F0E1; --lit-glow: rgba(247, 240, 225, .75); --lit-strong: #F7F0E1;
-  --band: #F7F0E1; --band-glow: rgba(247, 240, 225, .8);
-  --key-top: #EDE0C6; --key-bot: #DFCFB1;
-  --window: #E2D2B3; --window-lit: #F7F0E1;
-  --pool: rgba(250, 244, 230, .40);
-  --keyline: rgba(255, 250, 238, .6);
-  --bk-paper: #F4EBD8;
-}
-[data-theme="sodium"] {
-  --bay: #1C0F07; --bay-2: #221208; --bed: #120903; --bed-2: #180C05; --lip: #1F1108;
-  --paper: #2A170B; --paper-2: #351E0F; --paper-3: #201007; --well: #22130A;
-  --ink: #FFE4C8; --ink-2: #E2B286; --ink-3: #BC8A5F;
-  --rule: #4C2E19; --rule-2: #714628;
-  --hi: rgba(255, 170, 110, .10);
-  --lamp: #FF8F2E; --lamp-core: #FFD3A3; --lamp-rim: #B4500A; --lamp-off: #432716;
-  --lit: #573B28; --lit-ink: #FFFFFF; --lit-edge: rgba(255, 220, 190, .32); --lit-glow: rgba(255, 200, 160, .16);
-  --lit-strong: #FFE8D2; --lit-strong-ink: #1C0F07;
-  --band: #573B28; --band-ink: #FFFFFF; --band-glow: rgba(255, 200, 160, .10); --band-edge: rgba(255, 220, 190, .2);
-  --key-top: #3A2212; --key-bot: #2D190C; --key-ink: #FFE4C8;
-  --go: #FF9A3C; --go-hi: #FFBF73; --go-ink: #1C0F07; --go-glow: rgba(255, 143, 46, .35);
-  --window: #160D07; --window-lit: #20150E; --window-ink: #FFEAD6;
-  --chuck: #0B0503; --chuck-hi: #2E1A0D;
-  --amber-mono: sepia(1) saturate(2.4) hue-rotate(-24deg) brightness(.9);
-  --amber-line: #E68A45;
-  --grid-dot: rgba(255, 143, 46, .06); --pool: rgba(255, 143, 46, .08);
-  --bk-ink: #FFE4C8; --bk-paper: #1C0F07;
-  --slide-shadow: 0 0 0 1px rgba(255, 170, 110, .12), 0 0 60px 22px rgba(255, 143, 46, .18), 0 0 210px 70px rgba(255, 120, 30, .09);
-  --keyline: rgba(255, 220, 190, .22);
 }
 /* ================================================================ 3. base */
 * { box-sizing: border-box; }
@@ -172,15 +105,15 @@ pre code { background: none; padding: 0; box-shadow: none; }
   background: radial-gradient(circle at 35% 30%, var(--lamp-off) 0 30%, color-mix(in srgb, var(--lamp-off) 70%, #000) 100%);
   box-shadow: inset 0 0 0 1px var(--lo-soft), 0 1px 0 var(--hi); }
 .lamp.on { background: radial-gradient(circle at 38% 32%, var(--lamp-core) 0 22%, var(--lamp) 55%, var(--lamp-rim) 100%);
-  box-shadow: 0 0 0 1px rgba(120, 70, 0, .35), 0 0 7px 1px color-mix(in srgb, var(--lamp) 70%, transparent); }
+  box-shadow: 0 0 0 1px var(--lamp-ring), 0 0 7px 1px color-mix(in srgb, var(--lamp) 70%, transparent); }
 .lamp.red { background: radial-gradient(circle at 38% 32%, #FFD3CC 0 20%, var(--fault-lamp) 55%, #A11A0E 100%);
   box-shadow: 0 0 0 1px rgba(120, 10, 0, .4), 0 0 8px 1px rgba(255, 68, 51, .65); }
 .inkdot { width: 13px; height: 13px; border-radius: 50%; display: inline-block; flex: none; vertical-align: middle;
   background: radial-gradient(circle at 34% 30%, rgba(255, 255, 255, .85) 0 9%, rgba(255, 255, 255, 0) 24%), radial-gradient(circle at 50% 55%, #2A2017, var(--inkdot) 70%);
   box-shadow: 0 1px 1px rgba(0, 0, 0, .35); }
 .ring { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; box-shadow: inset 0 0 0 1.5px var(--ink-2); vertical-align: middle; }
-:root[data-mode="dark"] .inkdot { box-shadow: 0 0 0 1px rgba(245, 169, 57, .55), 0 1px 1px rgba(0, 0, 0, .6); }
-:root[data-mode="dark"] .mini-ink, :root[data-mode="dark"] .swatch .mini-ink { box-shadow: 0 0 0 1px rgba(245, 169, 57, .6); }
+:root[data-mode="dark"] .inkdot { box-shadow: 0 0 0 1px var(--ink-ring), 0 1px 1px rgba(0, 0, 0, .6); }
+:root[data-mode="dark"] .mini-ink, :root[data-mode="dark"] .swatch .mini-ink { box-shadow: 0 0 0 1px var(--ink-ring); }
 
 /* ================================================================ 5. keys and links */
 .key, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px;
@@ -194,8 +127,8 @@ pre code { background: none; padding: 0; box-shadow: none; }
 .link:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .key:focus-visible, .btn:focus-visible, .jog:focus-visible, .course-row:focus-visible, .deck-row:focus-visible {
   outline: none; background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 0 18px 2px var(--lit-glow); }
-.key.go:focus-visible, .btn.go:focus-visible { background: radial-gradient(120% 140% at 50% 0%, #FFD58A, var(--go-hi) 70%); color: var(--go-ink);
-  box-shadow: inset 0 1px 0 rgba(255, 236, 190, .55), 0 0 0 1px var(--go-bezel), 0 0 22px 3px var(--go-glow); }
+.key.go:focus-visible, .btn.go:focus-visible { background: radial-gradient(120% 140% at 50% 0%, var(--go-hover), var(--go-hi) 70%); color: var(--go-ink);
+  box-shadow: inset 0 1px 0 var(--go-sheen), 0 0 0 1px var(--go-bezel), 0 0 22px 3px var(--go-glow); }
 .course-row:focus-visible, .deck-row:focus-visible { position: relative; }
 .key:focus-visible::after, .btn:focus-visible::after, .jog:focus-visible::after, .course-row:focus-visible::after, .deck-row:focus-visible::after {
   content: ""; position: absolute; inset: -6px; pointer-events: none; --b: var(--ink); --l: 9px; --w: 2px;
@@ -207,8 +140,8 @@ pre code { background: none; padding: 0; box-shadow: none; }
 .key.lit { background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 1px 0 var(--lo), 0 0 22px 3px var(--lit-glow); }
 /* The primary action: an illuminated amber key (backlit: it may glow its own colour). One per screen. */
 .key.go, .btn.go { color: var(--go-ink); background: radial-gradient(120% 140% at 50% 0%, var(--go-hi), var(--go) 62%);
-  box-shadow: inset 0 1px 0 rgba(255, 236, 190, .55), 0 0 0 1px var(--go-bezel), 0 1px 0 var(--lo), 0 0 18px 1px var(--go-glow); }
-.key.go:hover, .btn.go:hover { background: radial-gradient(120% 140% at 50% 0%, #FFD58A, var(--go-hi) 70%); }
+  box-shadow: inset 0 1px 0 var(--go-sheen), 0 0 0 1px var(--go-bezel), 0 1px 0 var(--lo), 0 0 18px 1px var(--go-glow); }
+.key.go:hover, .btn.go:hover { background: radial-gradient(120% 140% at 50% 0%, var(--go-hover), var(--go-hi) 70%); }
 .key.big, .btn.big { height: 54px; font-size: 18px; font-weight: 620; font-stretch: 108%; border-radius: 5px; padding: 0 22px; }
 .key.block, .btn.block { width: 100%; }
 .key.ghost, .btn.ghost, .key:disabled, .btn:disabled { background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-2); cursor: default; }
@@ -235,7 +168,7 @@ button.chip, a.chip { cursor: pointer; }
 input[type="checkbox"].lamp-check, .drill-opt input[type="checkbox"] { appearance: none; -webkit-appearance: none; margin: 0; flex: none; cursor: pointer;
   width: 18px; height: 18px; border-radius: 4px; background: var(--well); box-shadow: inset 0 1px 2px var(--lo), inset 0 0 0 1px var(--rule-2); position: relative; }
 input[type="checkbox"].lamp-check:checked { background: radial-gradient(circle at 40% 34%, var(--lamp-core) 0 18%, var(--lamp) 55%, var(--lamp-rim) 100%);
-  box-shadow: 0 0 0 1px rgba(120, 70, 0, .4), 0 0 8px 1px color-mix(in srgb, var(--lamp) 60%, transparent); }
+  box-shadow: 0 0 0 1px var(--lamp-ring), 0 0 8px 1px color-mix(in srgb, var(--lamp) 60%, transparent); }
 .drill-opt input[type="checkbox"]:checked { background: var(--lit); box-shadow: 0 0 0 1px var(--lit-edge), 0 0 10px 1px var(--lit-glow), inset 0 0 0 1px var(--ink-2); }
 input[type="checkbox"].lamp-check:checked::after, .drill-opt input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 6px; top: 2.5px; width: 4px; height: 9px;
   border: solid var(--lit-strong-ink); border-width: 0 2px 2px 0; rotate: 45deg; }
@@ -924,7 +857,7 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 .x-close::after { rotate: -45deg; }
 .dlg-body { padding: 14px 22px 22px; }
 /* The Theme dialog: one row per light, a small piece of the room drawn in that theme's own tokens (the swatch has its
-   own data-theme), the chosen one under white light with its lamp on. */
+   own palette), the chosen one under white light with its lamp on. */
 .theme-list { display: grid; gap: 4px; margin-top: 12px; }
 .theme-opt { display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 6px 12px 6px 10px; border-radius: 4px; cursor: pointer; }
 .theme-opt:hover { background: color-mix(in srgb, var(--lit) 45%, transparent); }
@@ -935,7 +868,7 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 input[type="radio"].lamp-radio { appearance: none; -webkit-appearance: none; margin: 0; flex: none; cursor: pointer; width: 18px; height: 18px; border-radius: 50%;
   background: var(--well); box-shadow: inset 0 1px 2px var(--lo), inset 0 0 0 1px var(--rule-2); }
 input[type="radio"].lamp-radio:checked { background: radial-gradient(circle at 40% 34%, var(--lamp-core) 0 18%, var(--lamp) 55%, var(--lamp-rim) 100%);
-  box-shadow: 0 0 0 1px rgba(120, 70, 0, .4), 0 0 8px 1px color-mix(in srgb, var(--lamp) 60%, transparent); }
+  box-shadow: 0 0 0 1px var(--lamp-ring), 0 0 8px 1px color-mix(in srgb, var(--lamp) 60%, transparent); }
 input[type="radio"].lamp-radio:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .tsw { display: flex; flex: none; width: 92px; height: 54px; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px var(--lo-soft), 0 2px 5px -2px var(--shade); }
 .tsw-light { position: relative; flex: 1; background: var(--bay); }
@@ -949,6 +882,28 @@ input[type="radio"].lamp-radio:focus-visible { outline: 2px solid currentColor; 
 .tsw.split .tsw-slide { left: 6px; right: 6px; top: 8px; bottom: 18px; }
 .tsw.split .tsw-light .lamp { right: auto; left: 7px; top: auto; bottom: 5px; }
 .tsw.split .tsw-go { right: 5px; bottom: 5px; }
+#theme-dlg { width: min(800px, calc(100vw - 48px)); }
+.theme-group { margin: 16px 0 4px; font: 600 13px/18px var(--f); color: var(--ink-2); letter-spacing: .02em; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 4px; }
+/* Make your own: four choices, each a row of keys or colour chips. A chip shows that colour as it would be now. */
+.theme-custom { display: grid; gap: 10px; margin: 10px 0 0; padding: 14px 16px; border-radius: 5px; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--rule); }
+.custom-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.custom-label { width: 72px; flex: none; font: 600 13px/18px var(--f); color: var(--ink-2); }
+.custom-choices { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.seg { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; cursor: pointer; font: 580 13px/1 var(--f);
+  color: var(--key-ink); background: linear-gradient(var(--key-top), var(--key-bot)); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--lo-soft), 0 1px 0 var(--lo); }
+.seg { position: relative; }
+.seg-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seg.on { background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 0 14px 1px var(--lit-glow); }
+.seg:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+input[type="radio"].chip-radio { appearance: none; -webkit-appearance: none; margin: 0; flex: none; cursor: pointer; width: 28px; height: 28px; border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--lo-soft), 0 1px 3px var(--shade); }
+#theme-custom [name="custom-room"] { background: radial-gradient(circle, var(--paper) 0 34%, var(--bay) 36%); box-shadow: inset 0 0 0 1px var(--rule-2), 0 1px 3px var(--shade); }
+#theme-custom [name="custom-lamp"] { background: radial-gradient(circle at 40% 34%, var(--lamp-core) 0 18%, var(--lamp) 55%, var(--lamp-rim) 100%); }
+input[type="radio"].chip-radio:checked { outline: 2px solid currentColor; outline-offset: 3px; }
+input[type="radio"].chip-radio:focus-visible { outline: 2px dashed currentColor; outline-offset: 3px; }
+input[type="radio"].chip-radio:checked:focus-visible { outline-style: solid; outline-width: 3px; }
+@media (max-width: 760px) { .custom-label { width: 100%; } .theme-grid { grid-template-columns: 1fr; } }
 .dlg > p, .dlg > h3, .dlg > div:not(.dlg-head) { margin-left: 22px; margin-right: 22px; }
 .qr { width: 240px; margin: 12px auto; padding: 10px; background: #fff; border-radius: 3px; box-shadow: 0 0 0 1px var(--lo-soft); }
 .qr svg { width: 100%; height: auto; display: block; }

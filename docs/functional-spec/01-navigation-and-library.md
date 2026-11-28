@@ -451,14 +451,23 @@ Opening a chat → *tutor*.
 the operating system's setting. Reduced-motion settings turn animations off.
 
 **NAV-105 — Theme.** **Theme** opens a dialog **Theme** with a radio group of themes, each with a small preview and
-one line on what it is: **Auto** (the default), **Day**, **Night**, **Day, high contrast**, **Night, high contrast**,
-**Dusk** and **Sodium**. Every theme is the same design with the same layout; only colours and contrast change.
-- Choosing one changes the colours at once, without reloading or leaving the page; the dialog stays open to compare
-  and closes with × or `Escape`. The menu item shows the chosen theme's name.
-- The choice is per browser, remembered across reloads, and followed by other tabs of the same browser.
+one line on what it is: **Auto** (the default); under **Light**: **Day**, **Day, high contrast**, **Dusk**, **Paper**,
+**Cleanroom**, **Sage**, **Rose**, **Lilac**; under **Dark**: **Night**, **Night, high contrast**, **Sodium**,
+**Graphite**, **Indigo**, **Lagoon**, **Forest**, **Plum**, **Safelight**; and under **Make your own**: **Your own**.
+Every theme is the same design with the same layout; only colours and contrast change.
+- **Make your own** has four choices, each a radio group: **Mode** (Light, Dark), **Room** (the colour of the room's
+  light: Amber, Orange, Red, Rose, Plum, Lilac, Indigo, Blue, Teal, Green, Olive, Neutral), **Lamps** (the colour of the
+  lamps and the main key: the same colours without Neutral) and **Contrast** (Softer, Standard, Higher). It starts
+  from what Auto shows; changing any choice selects **Your own** and shows it at once. Each colour choice previews
+  that colour as it would look.
+- Choosing a theme changes the colours at once, without reloading or leaving the page; the dialog stays open to
+  compare and closes with × or `Escape`. The menu item shows the chosen theme's name.
+- The choice (and the student's own theme) is per browser, remembered across reloads, and followed by other tabs of
+  the same browser.
 - **Auto** follows the system: Day when it is light, Night when it is dark, and their high-contrast versions when
   the system asks for more contrast. Any other theme ignores the system setting.
-- The high-contrast themes keep body text at a contrast of at least 7:1 against the page.
+- Every theme, named or made, keeps body text at a contrast of at least 7:1 and secondary text at least 4.5:1 against
+  the page; with higher contrast, at least 12:1 and 7:1.
 
 **NAV-101 — Phone layout at 760 px wide or less.**
 - Brand hidden; tighter page padding.

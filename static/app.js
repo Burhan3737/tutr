@@ -4323,31 +4323,66 @@ $("#menu").addEventListener("click", (e) => {
   if (act === "theme") { closeMenu(); showThemes(); }
 });
 
-// ---------- theme (the ⋯ menu): the same room in other lights (theme.js). A choice applies at once and is kept in
-// this browser; the dialog stays open so the lights can be compared.
+// ---------- theme (the ⋯ menu): the same room in other lights (theme.js). Named themes, or the student's own made from
+// four choices (light or dark, room colour, lamp colour, contrast). A choice applies at once and is kept in this
+// browser; the dialog stays open so the lights can be compared.
 
 function themeName() { return (TutrTheme.THEMES.find((t) => t.id === TutrTheme.get()) || TutrTheme.THEMES[0]).name; }
 
-// A small piece of the room in a theme's own palette (the swatch carries data-theme, so style.css gives it that
-// theme's tokens): the bay, a lit slide on its bed, two lines of ink, a lamp and the amber key. Auto shows Day and
-// Night side by side.
-function themeSwatch(id) {
-  const piece = (tid) => h("span", { class: "tsw-light", "data-theme": tid },
+// A small piece of the room in a theme's own colours (computed by theme.js and set on the swatch): the bay, a lit
+// slide, two lines of ink, a lamp and the primary key. Auto shows Day and Night side by side.
+function themePiece(p) {
+  const look = TutrTheme.look(p);
+  return h("span", { class: "tsw-light", "data-mode": look.mode, style: look.style },
     h("span", { class: "tsw-slide" }, h("i"), h("i", { class: "short" })), h("span", { class: "lamp on" }), h("span", { class: "tsw-go" }));
-  return h("span", { class: `tsw${id === "auto" ? " split" : ""}`, "aria-hidden": "true" }, id === "auto" ? [piece("day"), piece("night")] : piece(id));
+}
+function themeSwatch(t) {
+  const pieces = t.id === "auto" ? [themePiece(TutrTheme.params("day")), themePiece(TutrTheme.params("night"))] : [themePiece(TutrTheme.params(t.id))];
+  return h("span", { class: `tsw${pieces.length > 1 ? " split" : ""}`, "aria-hidden": "true" }, pieces);
+}
+
+function themeOption(t, now, autoNow) {
+  const input = h("input", { type: "radio", name: "theme", value: t.id, class: "lamp-radio" });
+  input.checked = t.id === now;
+  input.addEventListener("change", () => { if (input.checked) TutrTheme.set(t.id); });
+  const note = t.id === "auto" ? `${t.note}: now ${autoNow.name}` : t.note;
+  return h("label", { class: `theme-opt${t.id === now ? " on" : ""}` }, input, themeSwatch(t),
+    h("span", { class: "theme-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, note)));
+}
+
+// One choice of the student's own theme: a labelled radio group. chip(item) styles a colour chip; without it, keys.
+function customGroup(label, name, items, current, chip) {
+  return h("div", { class: "custom-row" }, h("span", { class: "custom-label", id: `custom-${name}` }, label),
+    h("div", { class: `custom-choices${chip ? " chips" : ""}`, role: "radiogroup", "aria-labelledby": `custom-${name}` },
+      items.map((it) => {
+        const input = h("input", { type: "radio", name: `custom-${name}`, value: it.id, "aria-label": it.name,
+          class: chip ? "chip-radio" : "seg-input", title: chip ? it.name : null, style: chip ? chip(it) : null });
+        input.checked = it.id === current;
+        input.addEventListener("change", () => { if (input.checked) TutrTheme.setCustom({ [name]: it.id }); });
+        return chip ? input : h("label", { class: `seg${it.id === current ? " on" : ""}` }, input, it.name);
+      })));
 }
 
 function drawThemes() {
   const now = TutrTheme.get();
-  const auto = TutrTheme.resolve("auto");      // what Auto would show now
-  $("#theme-list").replaceChildren(...TutrTheme.THEMES.map((t) => {
-    const input = h("input", { type: "radio", name: "theme", value: t.id, class: "lamp-radio" });
-    input.checked = t.id === now;
-    input.addEventListener("change", () => { if (input.checked) TutrTheme.set(t.id); });
-    const note = t.id === "auto" ? `${t.note}: now ${auto.name}` : t.note;
-    return h("label", { class: `theme-opt${t.id === now ? " on" : ""}` }, input, themeSwatch(t.id),
-      h("span", { class: "theme-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, note)));
-  }));
+  const autoNow = TutrTheme.resolve("auto");
+  const T = TutrTheme.THEMES;
+  const opt = (t) => themeOption(t, now, autoNow);
+  const mine = TutrTheme.custom();
+  const chipStyle = (change) => (it) => TutrTheme.look({ ...mine, [change]: it.id }).style;
+  $("#theme-list").replaceChildren(
+    opt(T.find((t) => t.id === "auto")),
+    h("p", { class: "theme-group" }, "Light"),
+    h("div", { class: "theme-grid" }, T.filter((t) => t.p && t.p.mode === "light").map(opt)),
+    h("p", { class: "theme-group" }, "Dark"),
+    h("div", { class: "theme-grid" }, T.filter((t) => t.p && t.p.mode === "dark").map(opt)),
+    h("p", { class: "theme-group" }, "Make your own"),
+    opt(T.find((t) => t.id === "custom")));
+  $("#theme-custom").replaceChildren(
+    customGroup("Mode", "mode", [{ id: "light", name: "Light" }, { id: "dark", name: "Dark" }], mine.mode),
+    customGroup("Room", "room", TutrTheme.HUES, mine.room, chipStyle("room")),
+    customGroup("Lamps", "lamp", TutrTheme.HUES.filter((x) => x.id !== "neutral"), mine.lamp, chipStyle("lamp")),
+    customGroup("Contrast", "contrast", TutrTheme.CONTRASTS, mine.contrast));
 }
 function showThemes() {
   drawThemes();
@@ -4357,9 +4392,10 @@ function showThemes() {
 window.addEventListener("themechange", () => {
   $("#theme-name").textContent = themeName();
   if ($("#theme-dlg").open) {
-    const focused = document.activeElement && document.activeElement.value;
+    const a = document.activeElement;
+    const was = a && a.name && { name: a.name, value: a.value };
     drawThemes();
-    if (focused) $(`#theme-list input[value="${focused}"]`)?.focus();
+    if (was) $(`#theme-dlg input[name="${was.name}"][value="${was.value}"]`)?.focus();
   }
 });
 
