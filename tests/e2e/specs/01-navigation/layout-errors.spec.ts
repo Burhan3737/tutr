@@ -7,7 +7,7 @@
  * //   would kill any Tutr the user is running and needs cloudflared/internet for tunnels)
  */
 import * as fs from 'fs';
-import { test, expect, designLook } from '../../fixtures/hub';
+import { test, expect } from '../../fixtures/hub';
 import { DEMO, SD1_HASH, addCourse, addDeck, seedWith, atSlide, blur, crumbs, main } from './helpers';
 
 const err = (page) => page.locator('#main p.err');     // locator: markup hook (error page)
@@ -109,18 +109,14 @@ test.describe('NAV-099 hub not reachable', () => {
 });
 
 test.describe('NAV-100 theme', () => {
-  test('NAV-100 colours follow the system light/dark setting', async ({ page }) => {
+  test('NAV-100 with the theme on Auto (the default), colours follow the system light/dark setting', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/');
     await expect(page.getByRole('button', { name: /Start session/ })).toBeVisible();
     const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    // (the exact colours are the design's own: designs/<name>/design.json; classic's are rgb(250, 249, 247) / rgb(22, 21, 26))
-    const look = designLook().background;
-    expect(look.light).not.toBe(look.dark);
-    expect(await bg()).toBe(look.light);
+    expect(await bg()).toBe('rgb(237, 217, 181)');     // Day: the bay lit
     await page.emulateMedia({ colorScheme: 'dark' });
-    await expect.poll(bg).toBe(look.dark);
-    await expect(page.getByRole('button', { name: /theme|dark|light/i })).toHaveCount(0);
+    await expect.poll(bg).toBe('rgb(24, 17, 11)');      // Night: the bay after dark
   });
 
   test('NAV-100 reduced motion turns animations and transitions off', async ({ page }) => {
@@ -163,16 +159,12 @@ test.describe('NAV-102 desktop layout', () => {
 });
 
 test.describe('NAV-103 title and icon', () => {
-  test('NAV-103 the tab title is Tutr, with a blue rounded-square icon', async ({ page }) => {
+  test('NAV-103 the tab title is Tutr, with an amber rounded-square icon', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('Tutr');
     const icon = decodeURIComponent((await page.locator('link[rel="icon"]').getAttribute('href'))!);
     expect(icon).toMatch(/^data:image\/svg\+xml,/);
-    // (the colour is the design's own: designs/<name>/design.json; classic's is #2f5bb7)
-    const fill = designLook().icon.fill.toLowerCase();
-    const rect = [...icon.matchAll(/<rect\b[^>]*>/g)].map((m) => m[0]).find((r) => /\brx="\d+(\.\d+)?"/.test(r));
-    expect(rect, 'a rounded <rect> in the icon').toBeTruthy();
-    expect(rect!.toLowerCase()).toContain(`fill="${fill}"`);
+    expect(icon).toMatch(/<rect[^>]*rx="\d+"[^>]*fill="#c47f12"/);
   });
 });
 

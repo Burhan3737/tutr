@@ -7,7 +7,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { test, expect, stillBroken } from '../../fixtures/hub';
+import { test, expect } from '../../fixtures/hub';
 import { DEMO, SD1_HASH, addCourse, addDeck, seedWith, atSlide } from './helpers';
 
 const moreBtn = (page) => page.getByRole('button', { name: 'More' });
@@ -35,7 +35,7 @@ test.describe('NAV-086 menu behaviour', () => {
     await openMenu(page);
     await expect(moreBtn(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(menu(page).locator(':scope > *:visible')).toHaveText([      // locator: markup hook (menu rows in order)
-      /^History$/, /^Model/, /^\s*Stick to slides\s+Demo-Course$/, /^\s*Show words while dictating$/, /^Usage/,
+      /^History$/, /^Model/, /^\s*Stick to slides\s+Demo-Course$/, /^\s*Show words while dictating$/, /^Theme\s+Auto$/, /^Usage/,
     ]);
     await moreBtn(page).click();
     await expect(menu(page)).toBeHidden();
@@ -285,8 +285,6 @@ test.describe('NAV-091 usage', () => {
 
 test.describe('NAV-092 history', () => {
   test('NAV-092 History opens "History · <code>" listing the course\'s tutor chats', async ({ page }) => {
-    test.fail(stillBroken('history'), 'BROKEN in current app: the ⋯ menu\'s History calls showHistory(), removed in commit ba5fb76 '
-      + '(ReferenceError); the menu closes and nothing opens. See docs/functional-spec/01-navigation-and-library.md NAV-092');
     await page.goto(`/#c=${DEMO}`);
     await openMenu(page);
     await menu(page).getByRole('menuitem', { name: 'History' }).click();
@@ -296,7 +294,6 @@ test.describe('NAV-092 history', () => {
   });
 
   test('NAV-092 on home, History lists every course\'s chats ("No tutor chats yet.")', async ({ page }) => {
-    test.fail(stillBroken('history'), 'BROKEN in current app: History does nothing (showHistory removed in ba5fb76), see NAV-092');
     await page.goto('/');
     await openMenu(page);
     await menu(page).getByRole('menuitem', { name: 'History' }).click();

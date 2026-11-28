@@ -20,50 +20,21 @@ import * as crypto from 'crypto';
 
 export const E2E = path.resolve(__dirname, '..');
 export const REPO = path.resolve(E2E, '..', '..');
-const DESIGN_UNDER_TEST = (process.env.TUTR_DESIGN || 'classic').trim().toLowerCase();
-// (one folder of hubs per design, so suites against different designs can run at the same time)
-const RUNS = DESIGN_UNDER_TEST === 'classic' ? path.join(E2E, '.runs', 'hubs') : path.join(E2E, '.runs', `design-${DESIGN_UNDER_TEST}`, 'hubs');
+const RUNS = path.join(E2E, '.runs', 'hubs');
 const PYTHON = process.env.PYTHON || 'python';
 const LAUNCHER = process.env.TUTR_E2E_LAUNCHER || path.join(E2E, 'harness', 'fake_hub.py');
 
 /**
- * The design under test. The hub serves the classic page (static/) unless TUTR_DESIGN names one of designs/<name>/;
- * the launcher passes the variable on, so `TUTR_DESIGN=<name> npx playwright test` runs this whole suite against that
- * design. Every workflow is held by the tests themselves, identically for every design. The only things a design
- * declares for itself, in designs/<name>/design.json, are purely presentational details a test has to name exactly:
- * the page background in light and dark (NAV-100) and the tab icon's colour (NAV-103).
- */
-export const DESIGN = DESIGN_UNDER_TEST;
-export type DesignLook = { background: { light: string; dark: string }; icon: { fill: string } };
-const CLASSIC_LOOK: DesignLook = { background: { light: 'rgb(250, 249, 247)', dark: 'rgb(22, 21, 26)' }, icon: { fill: '#2f5bb7' } };
-function designJson(): any {
-  const f = path.join(REPO, 'designs', DESIGN, 'design.json');
-  return DESIGN !== 'classic' && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
-}
-export function designLook(): DesignLook {
-  if (DESIGN === 'classic') return CLASSIC_LOOK;
-  const own = designJson();
-  return { background: { ...CLASSIC_LOOK.background, ...own.background }, icon: { ...CLASSIC_LOOK.icon, ...own.icon } };
-}
-
-/**
- * The known defects of the classic app (docs/functional-spec/README.md, "Known defects in the current app"). Their
- * tests state the intended behaviour and are marked `test.fail(stillBroken('<key>'), ...)`: expected to fail while the
- * defect is there. A design that fixes one lists its key under "fixes" in designs/<name>/design.json; for that design
- * the test is no longer marked, so it must really pass. Keys (the last two are in the hub, not the page):
- *   history                 ⋯ → History opens nothing (NAV-092, CHAT-013/014)
- *   search-escape           Escape in the search box also closes the next open thing (NAV-079)
- *   error-red               error messages are not shown in red (ERR-001, LIVE-004, SIDE-008)
- *   failed-question-text    a failed question's text is not put back in the Ask box (ERR-001)
- *   side-followup           a side follow-up typed while the side answer streams is dropped (SIDE)
- *   read-closes-side        clicking Read closes an open side question (SIDE)
- *   new-chat-during-answer  an answer finishing after New chat is saved into the old chat (CHAT)
+ * The known defects (docs/functional-spec/README.md, "Known defects in the current app") whose tests state the
+ * intended behaviour and are marked `test.fail(stillBroken('<key>'), ...)`: expected to fail while the defect is
+ * there. When one is fixed, take its key out of this list; its test is then no longer marked and must really pass.
+ * Both remaining keys are in the hub, not the page:
  *   review-note             "Your note from last time" never appears on the review page (REV-015)
  *   drill-blank             the hub accepts a blank drill reply over HTTP (DRILL-007)
  */
+const STILL_BROKEN = ['review-note', 'drill-blank'];
 export function stillBroken(defect: string): boolean {
-  const fixes = designJson().fixes;
-  return !(Array.isArray(fixes) && fixes.includes(defect));
+  return STILL_BROKEN.includes(defect);
 }
 
 /** One scripted answer rule for the model double. See tests/e2e/README.md. */

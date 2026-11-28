@@ -1,5 +1,9 @@
 # Yellow Room: the design plan
 
+> The design as approved, kept as written. It was built in `designs/yellow-room/` as one of several switchable
+> designs; it is now Tutr's only design and lives in `static/`, with in-app themes added (see `BUILD-NOTES.md`,
+> "Themes"). Paths and the `design.json` / `TUTR_DESIGN` mentions below describe that first build.
+
 Designer MATTER. Slug `yellow-room`, display name **Yellow Room**.
 
 The rendered evidence for everything below is in `.agentTempWork/redesign/matter/shots/`; the page that produced each

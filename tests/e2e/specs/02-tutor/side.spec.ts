@@ -2,7 +2,7 @@
  * 02 · Side questions (docs/functional-spec/02-tutor-and-chats.md §5: SIDE-*): a sheet over the panel, about a tapped
  * term or a selection, that knows the chat but never joins it.
  */
-import { test, expect, stillBroken } from '../../fixtures/hub';
+import { test, expect } from '../../fixtures/hub';
 import type { Page } from '@playwright/test';
 import {
   SD1_S2, HW1, S2_REF, questions, answers, sideSheets, openPanel, ask, settled, rule, held, onlyChat, scope, blur,
@@ -117,8 +117,6 @@ test.describe('inside a side question', () => {
   });
 
   test('SIDE-003 a follow-up sent while the side answer is still being written is answered after it', async ({ page, hub }) => {
-    test.fail(stillBroken('side-followup'), 'BROKEN in current app: a side follow-up typed while the side answer streams is silently dropped (and '
-      + 'its text lost); see "Known issues" in docs/functional-spec/02-tutor-and-chats.md (SIDE-003)');
     await chatWithTerm(page, hub, [held('s', 'Slow side answer', '^side$'), rule('^side$', { text: 'Queued follow-up answer QUEUED' })]);
     await answers(page).first().getByRole('button', { name: 'equilibrium' }).click();
     await expect(sheet(page)).toBeVisible();
@@ -229,8 +227,6 @@ test.describe('closing side questions', () => {
   });
 
   test('SIDE-007 a side question survives the Read button', async ({ page, hub }) => {
-    test.fail(stillBroken('read-closes-side'), 'BROKEN in current app: clicking Read counts as "a tap on the chat above the sheet" and closes the '
-      + 'side question (the R key keeps it); docs/functional-spec/02-tutor-and-chats.md SIDE-007 says it survives the reading view');
     await chatWithTerm(page, hub, [rule('^side$', { text: 'Survivor SURVIVES' })]);
     await answers(page).first().getByRole('button', { name: 'equilibrium' }).click();
     await expect(sheet(page)).toContainText('SURVIVES');

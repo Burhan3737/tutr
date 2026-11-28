@@ -2,7 +2,7 @@
  * 01 Navigation · H. Header, sidebar and search, keyboard summary (NAV-076 … NAV-079). Desktop; the phone sidebar is in
  * chrome.mobile.spec.ts.
  */
-import { test, expect, stillBroken } from '../../fixtures/hub';
+import { test, expect } from '../../fixtures/hub';
 import { DEMO, SD1_HASH, addCourse, addDeck, transcript, seedWith, atSlide, blur, crumbs, main } from './helpers';
 
 const sidebar = (page) => page.getByRole('complementary', { name: 'Topics' });
@@ -240,10 +240,6 @@ test.describe('NAV-078 search', () => {
 });
 
 test.describe('NAV-079 keyboard', () => {
-  const BUG = 'BROKEN in current app: Escape typed in the search box closes the search AND the next thing in line (the box\'s '
-    + 'own Escape handler closes the search, then the page-wide handler no longer sees it open and closes the ⋯ menu / '
-    + 'zoom / text panel too); see docs/functional-spec/01-navigation-and-library.md NAV-079 "first match wins"';
-
   async function zoomedWithText(page) {
     await page.goto(`/${SD1_HASH}&s=1`);
     const img = page.getByRole('img', { name: /^Slide 1/ });
@@ -277,7 +273,6 @@ test.describe('NAV-079 keyboard', () => {
   });
 
   test('NAV-079 with the slide zoomed, Escape in the search box closes only the search', async ({ page }) => {
-    test.fail(stillBroken('search-escape'), BUG);
     await zoomedWithText(page);
     await page.keyboard.press('Control+k');
     await searchBox(page).press('Escape');
@@ -286,7 +281,6 @@ test.describe('NAV-079 keyboard', () => {
   });
 
   test('NAV-079 with the ⋯ menu open, Escape in the search box closes only the search', async ({ page }) => {
-    test.fail(stillBroken('search-escape'), BUG);
     await page.goto(`/${SD1_HASH}&s=1`);
     await atSlide(page, '1 / 3');
     await page.getByRole('button', { name: 'More' }).click();

@@ -1,7 +1,0 @@
-{
-  "title": "Yellow Room",
-  "tagline": "An amber-lit lab where colour falls only on what you're studying",
-  "background": { "light": "rgb(237, 217, 181)", "dark": "rgb(24, 17, 11)" },
-  "icon": { "fill": "#c47f12" },
-  "fixes": ["history", "error-red", "failed-question-text", "search-escape", "side-followup", "read-closes-side", "new-chat-during-answer"]
-}

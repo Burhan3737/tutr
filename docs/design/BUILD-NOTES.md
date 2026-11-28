@@ -1,27 +1,52 @@
 # Yellow Room: build notes
 
-The approved design (`DESIGN.md`, designer MATTER) built as a complete, working Tutr in `designs/yellow-room/`.
-Classic's logic (data flow, streaming, voice, dictation, live sync, drafts) is kept; markup and presentation were
+The approved design (`DESIGN.md`, designer MATTER) built as a complete, working Tutr. It was first built beside the
+original page as one of several switchable designs (`designs/yellow-room/`); it was then chosen as Tutr's only design
+and now lives in `static/`, the other designs and the launch-time design menu removed. Classic's logic (data flow, streaming, voice, dictation, live sync, drafts) is kept; markup and presentation were
 rebuilt round it, and the seven page-side known defects are fixed.
 
 ## How to run it
 
-- The app: start the hub with `--design yellow-room` (e.g. `python server.py --design yellow-room`, or the launcher
-  menu, which lists it as **Yellow Room**).
-- The design lab (fake models, showcase library):
-  `python .agentTempWork/redesign/lab/lab.py --port 8961 --design yellow-room`.
-- The suite, from `tests/e2e`: `TUTR_DESIGN=yellow-room npx playwright test --workers 3`
-  (PowerShell: `$env:TUTR_DESIGN='yellow-room'; npx playwright test --workers 3`).
+- The app: `start.bat`, or `python server.py --open`.
+- The suite, from `tests/e2e`: `npx playwright test`.
+
+## Themes
+
+The design has one look in several lights, chosen in the app from **⋯ → Theme** and applied at once (no restart, no
+reload). `theme.js` runs in `<head>` before anything is drawn, reads the choice (`localStorage` key `theme`, per
+browser) and sets `<html data-theme="<id>" data-mode="light|dark">`.
+
+| Theme | Mode | What changes |
+|---|---|---|
+| Auto (default) | follows the system | Day or Night by `prefers-color-scheme`; their high-contrast versions when `prefers-contrast: more` |
+| Day | light | the original "bay lit" tokens (DESIGN §5.1) |
+| Night | dark | the original "bay at night" tokens |
+| Day, high contrast | light | darker ink and rules, brighter paper, firmer edges on white light; body text 15:1, faintest text 9:1 |
+| Night, high contrast | dark | near-black room, brighter ink, brighter white light and edges; every text pair at 7:1 or more |
+| Dusk | light | a dimmer, less saturated honey with a warmer white light, for less glare; all text at AA |
+| Sodium | dark | a deep orange low-pressure-sodium night: orange lamps, keys and slide glow |
+
+How it is built: `style.css` §2 holds one token block per theme. Day's block also matches `:root`, and the other themes
+override only what differs from Day or Night, so the layout, the materials and the white-light rule stay the same. The
+dozen rules that differed between light and dark (ink-dot rims, the cue beam at night, the fault red in light) read
+`:root[data-mode=…]` instead of the media query. `visuals.js` picks the plot palette and the Mermaid colours by mode
+and switches on the `themechange` event. Each swatch in the Theme dialog carries its own `data-theme`, so it is
+drawn in that theme's real tokens whatever the page is in.
+
+To add a theme: add it to `THEMES` in `theme.js` (id, name, mode, one-line note), add its id to the Day or Night
+selector list in `style.css` §2 and a block with its overrides after the others, and add its name to
+`tests/e2e/specs/01-navigation/theme.spec.ts`.
 
 ## Files
 
 | File | What |
 |---|---|
+| `theme.js` | the themes (above) |
 | `index.html` | the rail with the design's own icons (lot list, die-grid brand with its centre die lit, reticle search, three alignment ticks), the die-grid favicon on `#c47f12` (`rx="8"`), the menu with lamp checkboxes, the dialogs (a drawn × close key), the Archivo preload, `world.js` before `app.js` |
 | `world.js` (new, ~19 KB) | the world's objects: icons, alignment marks and their motion, the field map, the thin-film colour scale (`oxide`) and contrast pick (`textOn`), the die-fitting layout (memoised), the wafer SVG (dies as links, ink dots, scribed pass marks, the dashed scope bracket and its tab), the chuck, the small wafer of a course link, the cue brackets, the beam |
 | `app.js` | classic's app, transformed screen by screen (below); the fixes |
-| `style.css` | one file in the design's order: fonts, tokens (light and dark), base, materials, keys, rail and session bar, home and the wafer, course, viewer, sidebar, station and thread, drawings and cues, ask area / voice / dictation, practice and review, dialogs / menu / search / toast, motion, phone, the station's container query, reduced motion, print |
-| `visuals.js` | plots in the design's two palettes (light / dark, chosen by the system theme), Mermaid on the `base` theme with the design's theme variables and Archivo |
+| `style.css` | one file in the design's order: fonts, tokens (one block per theme), base, materials, keys, rail and session bar, home and the wafer, course, viewer, sidebar, station and thread, drawings and cues, ask area / voice / dictation, practice and review, dialogs / menu / search / toast, motion, phone, the station's container query, reduced motion, print |
+| `visuals.js` | plots in the design's two palettes (light / dark, chosen by the theme's mode), Mermaid on the `base` theme with the design's theme variables and Archivo |
 | `drafts.js`, `pcm-worklet.js` | unchanged copies |
 | `fonts/` | Archivo (OFL), vendored by the designer |
 

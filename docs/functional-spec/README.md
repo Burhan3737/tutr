@@ -24,25 +24,22 @@ the rewrite must keep reading and writing compatibly.
 - **Pinned as-is**: behaviour that is odd but is how the app works today. The tests hold it in place; change it in
   the rewrite only on purpose, and update the test and the requirement together.
 - **Currently broken**: the requirement states the intended behaviour, which the current app fails. Its test is
-  marked `test.fail(...)`: the suite stays green now, and the test reports "expected to fail, but passed" as soon as
-  the rewrite fixes it — then remove the mark.
+  marked `test.fail(stillBroken('<key>'), ...)`: the suite stays green now, and the test reports "expected to fail,
+  but passed" as soon as the defect is fixed — then take the key out of `STILL_BROKEN` in `tests/e2e/fixtures/hub.ts`.
 
 ## Known defects in the current app
 
 Found while mapping and testing (November 2026). Tests marked `test.fail` pin the intended behaviour; the others
-are pinned as-is or noted only.
+are pinned as-is or noted only. The Yellow Room redesign fixed seven page-side defects found then: ⋯ → History doing
+nothing, Escape in the search box closing more than the search, a failed question's text being lost, error messages
+not shown in red, a side follow-up typed while the side answer streams being dropped, **Read** closing an open side
+question, and an answer finishing after New chat being saved into the old chat. Their tests now simply pass.
 
 | Where | Defect | Test status |
 |---|---|---|
-| ⋯ menu → History | Does nothing (a script error): the History dialog was lost in the change that added the Usage panel. With it went the only on-screen way to delete a chat, see more than five earlier chats, or rename/star a chat that isn't the current one. | `test.fail` (NAV-092, CHAT) |
-| Search box | Escape in the search box also closes the next open thing (⋯ menu, zoom, Text panel). | `test.fail` (NAV-079) |
 | Unknown course in a deck link | `#c=<unknown>&d=<deck>` usually says "Unknown course." but about one time in ten "Unknown deck." (two requests race; the last error shown wins). | test accepts either (NAV-096) |
 | Review page | "Your note from last time" never appears: the note isn't sent to the page. | `test.fail` (REV-015) |
 | Exam drill over HTTP | A blank drill answer is accepted instead of refused (the UI never sends one). | `test.fail` (DRILL-007) |
-| New chat during an answer | The answer is saved into the old chat; devices then show the old chat while no chat is current. | `test.fail` (CHAT) |
-| Failed question | Its text isn't put back in the Ask box. | `test.fail` (ERR) |
-| Side questions | A follow-up typed while the side answer streams is dropped; clicking **Read** closes an open side question (the R key doesn't). | `test.fail` (SIDE) |
-| Error messages | Not shown in red as specified (ERR-001, LIVE-004, SIDE-008). | `test.fail` |
 | Practice | After an unreadable photo, "Check again" brings back Check but not Hint. | pinned as-is (PRAC-033) |
 | Exam drill setup | The default range comes from a starred older drill rather than the newest. | pinned as-is (DRILL-003) |
 | Practice by topic | If the tutor's plan line can't be read, "done" never moves on and the session never ends. | pinned as-is (TOPIC-007) |

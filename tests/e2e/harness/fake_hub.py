@@ -204,13 +204,9 @@ DI.SPEECH = lambda audio: [(0, len(audio))] if len(audio) > 1600 else []
 # ---------------------------------------------------------------- serve
 
 SV.PHONE_URL = args.phone_url
-# The design under test (TUTR_DESIGN, as the real hub's --design): refuse a name that isn't there, rather than quietly
-# testing the classic page in its place.
-if SV.design_dir(SV.DESIGN) is None:
-    sys.exit(f"There's no design called {SV.DESIGN!r}; designs here: {', '.join(SV.design_names())}")
 srv = SV.Server(("127.0.0.1", args.port), SV.Handler)
 (WORK / "port").write_text(str(srv.server_address[1]))
-print(f"fake hub on http://127.0.0.1:{srv.server_address[1]}/ (design: {SV.DESIGN})", flush=True)
+print(f"fake hub on http://127.0.0.1:{srv.server_address[1]}/", flush=True)
 try:
     srv.serve_forever()
 except KeyboardInterrupt:

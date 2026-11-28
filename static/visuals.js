@@ -6,7 +6,16 @@
 //   ```sheet    a handwritten A4 page (formula sheet, summary) — Markdown in a handwriting font, shrunk to fit one side
 "use strict";
 
-const VIS_COLORS = ["#2f5bb7", "#1f6f4a", "#b7791f", "#2b6cb0", "#8a3ffc", "#0f766e"];
+// Yellow Room: drawings arrive in true colour under the window's lamp, a palette for light themes and one for dark
+// ones (theme.js; a plot keeps the palette it was drawn with).
+const VIS_PALETTES = { light: ["#C8462E", "#2C62B8", "#1F8A5B", "#8A4FC8", "#B36B10", "#0F7C8C"],
+  dark: ["#FF7E66", "#79A6F2", "#5FCB93", "#BB91F2", "#F2AE52", "#45C3D2"] };
+const VIS_COLORS = [];
+const visDark = () => (window.TutrTheme ? TutrTheme.isDark() : matchMedia("(prefers-color-scheme: dark)").matches);
+const setVisColors = () => VIS_COLORS.splice(0, VIS_COLORS.length, ...(visDark() ? VIS_PALETTES.dark : VIS_PALETTES.light));
+setVisColors();
+// A new theme: later plots take its palette, and Mermaid is set up again for the diagrams drawn after it.
+window.addEventListener("themechange", () => { setVisColors(); if (window.mermaid) mermaidSetup(); });
 
 // openFence: the text ends inside a ``` block that is still streaming in. That last block stays as
 // plain source until it is closed; drawing half a diagram only produces an error.
@@ -88,6 +97,14 @@ function svgImage(src) {
 // ---------------------------------------------------------------- Mermaid (lazy-loaded)
 
 let mermaidLoading = null;
+function mermaidSetup() {
+  window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", fontFamily: "Archivo YR, Segoe UI, sans-serif",
+    themeVariables: visDark()
+      ? { background: "#1D1B18", primaryColor: "#2A2622", primaryBorderColor: "#C9B79B", primaryTextColor: "#EDE6DA", lineColor: "#C0AA8D",
+        secondaryColor: "#2A2622", tertiaryColor: "#1D1B18", fontSize: "14px" }
+      : { background: "#FFFFFF", primaryColor: "#FFFFFF", primaryBorderColor: "#3A2C1E", primaryTextColor: "#20170D", lineColor: "#6B5642",
+        secondaryColor: "#FBF6EC", tertiaryColor: "#FFFFFF", fontSize: "14px" } });
+}
 function loadMermaid() {
   if (window.mermaid) return Promise.resolve(window.mermaid);
   if (!mermaidLoading) {
@@ -95,9 +112,7 @@ function loadMermaid() {
       const s = document.createElement("script");
       s.src = "vendor/mermaid.min.js";
       s.onload = () => {
-        const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-        window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "neutral",
-          fontFamily: "Segoe UI, system-ui, sans-serif" });
+        mermaidSetup();
         resolve(window.mermaid);
       };
       s.onerror = () => reject(new Error("diagram library didn't load"));

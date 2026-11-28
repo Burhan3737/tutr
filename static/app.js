@@ -30,6 +30,10 @@ const store = {
 };
 const isPhone = () => matchMedia("(max-width: 760px)").matches;
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// Yellow Room: the world's icons and objects (world.js), and whether motion is wanted at all.
+const ico = (name, cls) => YR.ico(name, cls);
+const stillMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const lampEl = (on = true, cls = "") => h("span", { class: `lamp${on ? " on" : ""}${cls ? " " + cls : ""}`, "aria-hidden": "true" });
 
 async function api(path, body, ms = 0) {
   const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
@@ -171,8 +175,9 @@ document.addEventListener("click", (e) => {
   if (sp) { sp.classList.add("shown"); return; }
   const term = e.target.closest("button.term");
   if (term && !term.closest("#print-root")) { openSide({ anchor: term.dataset.term, para: paraOf(term), nested: !!term.closest(".side-sheet") }); return; }
-  // A tap on the chat above the side sheet closes it (not the end of a drag that selected text).
-  if (APP.side && e.target.isConnected && !APP.side.el.contains(e.target) && e.target.closest("#tutor .panel")
+  // A tap on the chat above the side sheet closes it (not the end of a drag that selected text, and not the panel's
+  // header, actions or Ask box: Read, the scope switch and the like leave it open).
+  if (APP.side && e.target.isConnected && !APP.side.el.contains(e.target) && e.target.closest("#thread")
       && getSelection().isCollapsed) closeSide();
   const c = e.target.closest(".cite[data-d]");
   if (c && !c.closest("#print-root")) go({ c: c.dataset.c, d: c.dataset.d, s: +c.dataset.s });
@@ -233,7 +238,7 @@ async function route() {
     else await showHome(token);
   } catch (e) {
     if (token !== routeToken) return;
-    main.replaceChildren(h("div", { class: "page" }, h("p", { class: "err" }, e.message)));
+    main.replaceChildren(h("div", { class: "page fault" }, h("p", { class: "err" }, e.message)));   // a fault readout on the bay
   }
   if (token === routeToken) renderSidenav();
 }
@@ -313,12 +318,26 @@ async function renderSidenav() {
   if (cur) cur.scrollIntoView({ block: "center" });
 }
 
+// How many slides of each deck have been seen (course id -> tag -> count), from the /api/deck replies this page has had:
+// a die's colour is the share seen. Before a count is known, the deck's state stands in (YR.share).
+APP.seen = {};
+const seenOf = (course, d) => ({ ...d, seen: APP.seen[course] && APP.seen[course][d.tag] != null ? APP.seen[course][d.tag] : undefined });
+const noteSeen = (course, tag, state) => {
+  if (!state) return;
+  (APP.seen[course] = APP.seen[course] || {})[tag] = Array.isArray(state.seen) ? state.seen.length : 0;
+};
+// A die's swatch (course page, sidebar): its thin-film colour, an ink corner when a review of it is due today.
+function swatch(course, d, { title = null, due = 0 } = {}) {
+  return h("span", { class: "swatch", title, style: `background:${YR.oxide(YR.share(seenOf(course, d)))}`, "data-tag": d.tag },
+    due ? h("i", { class: "mini-ink" }) : null);
+}
+
 // A deck's sidebar link, plus its slide list when it's the open deck.
 function sidenavDeck(c, d, here) {
   const isHere = here && here.tag === d.tag && here.course === c.id;
   const out = [h("a", { class: "sn-deck" + (isHere ? " here" : ""), href: `#c=${encodeURIComponent(c.id)}&d=${encodeURIComponent(d.tag)}&s=${d.last || 1}`,
     title: `${d.title} · ${stateLabel(d.state)}` },
-    h("span", { class: `dot ${d.state}` }), h("span", { class: "sn-tag" }, d.tag), h("span", { class: "sn-title" }, d.title),
+    swatch(c.id, d), h("span", { class: "sn-tag" }, d.tag), h("span", { class: "sn-title" }, d.title),
     h("span", { class: "chip week" }, `W${d.week}`))];
   if (isHere) {
     const list = h("ol", { class: "sn-slides" });
@@ -352,7 +371,7 @@ function setCrumbs(...parts) {
   if (APP.session && !params().upload) {
     const c = APP.courses[APP.session.course];
     nav.append(h("span", { class: "here" }, `Session${c ? " · " + c.code : ""}`),
-      h("button", { class: "link quiet end-session", type: "button", onclick: endSession }, "End session"));
+      h("button", { class: "key small end-session", type: "button", onclick: endSession }, "End session"));
     return;
   }
   parts.filter(Boolean).forEach((p, i, arr) => {
@@ -370,11 +389,68 @@ function whenText(a) {
   return (a.approx ? "~" : "") + (a.days <= 1 ? d : `in ${d}`);
 }
 
+// The small wafer in a course link: its dies are the state dots (one titled die per lecture deck with more than one
+// slide, nothing else titled inside), state-only colours under amber light.
 function dotsFor(course) {
-  const decks = course.topics.flatMap((t) => t.decks).filter((d) => d.slides > 1);
-  const solved = decks.filter((d) => d.state === "solved").length;
-  return h("span", { class: "dots", title: `${solved} of ${decks.length} decks solved`, "aria-label": `${solved} of ${decks.length} decks solved` },
-    course.topics.flatMap((t) => t.decks).filter((d) => d.slides > 1).map((d) => h("span", { class: `dot ${d.state}`, title: `${d.tag}: ${d.state}` })));
+  return YR.waferMini(courseDeckOrder(course), 76);
+}
+
+// A course's dies: its lecture decks with more than one slide, in lecture order, as the wafer draws them.
+// due: reviews due today by deck tag; covered: the next test's topics.
+function courseDies(c, due = {}) {
+  const covered = new Set(c.next ? c.next.topics : []);
+  return courseDeckOrder(c).filter((d) => d.slides > 1).map((d) => ({ ...seenOf(c.id, d), due: due[d.tag] || 0, quiz: covered.has(d.topic) }));
+}
+// Each die's seen count (one read-only /api/deck per die, in parallel) and the reviews due today (one /api/reviews):
+// the wafer is drawn from the course data first and put right when these land. Resolves to the due counts by tag and
+// the due items, or null when the page moved on meanwhile.
+async function waferData(c, token) {
+  const tags = courseDeckOrder(c).filter((d) => d.slides > 1).map((d) => d.tag);
+  const [items] = await Promise.all([
+    api(`/api/reviews?course=${encodeURIComponent(c.id)}`).catch(() => []),
+    ...tags.map((tag) => api(`/api/deck?course=${encodeURIComponent(c.id)}&tag=${encodeURIComponent(tag)}`)
+      .then((r) => noteSeen(c.id, tag, r.state)).catch(() => {})),
+  ]);
+  if (token !== routeToken) return null;
+  const due = {};
+  for (const it of items || []) if (it.deck) due[it.deck] = (due[it.deck] || 0) + 1;
+  return { due, items: items || [] };
+}
+const waferSize = (want, room) => YR.fitSize(want, room);
+
+// Home → course: the clicked course's small wafer travels and grows into the course page's wafer (FLIP, non-blocking).
+// Course or home → deck: a hairline keyline grows from the die (or row) to the slide's keyline.
+let FLIP = null, GHOST = null;
+document.addEventListener("click", (e) => {
+  const row = e.target.closest?.(".course-row");
+  if (row) { const w = $(".wafer-mini", row); FLIP = w ? { href: row.getAttribute("href"), rect: w.getBoundingClientRect(), at: Date.now() } : null; }
+  const die = e.target.closest?.(".wafer-svg a.die, .deck-row, .sn-deck");
+  if (die) { const r = ($(".die-face rect", die) || die).getBoundingClientRect(); GHOST = { rect: r, at: Date.now() }; }
+}, true);
+function flipWafer(id, chuckEl) {
+  const f = FLIP;
+  FLIP = null;
+  if (!f || !chuckEl || stillMotion() || Date.now() - f.at > 1500 || f.href !== `#c=${encodeURIComponent(id)}`) return;
+  const to = chuckEl.getBoundingClientRect();
+  if (!to.width) return;
+  const k = f.rect.width / to.width;
+  chuckEl.animate([{ transformOrigin: "0 0", transform: `translate(${f.rect.left - to.left}px, ${f.rect.top - to.top}px) scale(${k})` },
+    { transformOrigin: "0 0", transform: "none" }], { duration: 240, easing: "cubic-bezier(.3,0,0,1)" });
+  const rec = $(".cpage .record");
+  rec?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "linear" });
+}
+function ghostKeyline(target) {
+  const g = GHOST;
+  GHOST = null;
+  if (!g || !target || stillMotion() || Date.now() - g.at > 1500) return;
+  const to = target.getBoundingClientRect();
+  if (!to.width) return;
+  const el = h("div", { class: "ghost-keyline", "aria-hidden": "true" });
+  document.body.append(el);
+  const box = (r) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  const a = el.animate([{ ...box(g.rect), opacity: 1 }, { ...box(to), opacity: 1, offset: 0.75 }, { ...box(to), opacity: 0 }],
+    { duration: 240, easing: "cubic-bezier(.3,0,0,1)" });
+  a.onfinish = a.oncancel = () => el.remove();
 }
 
 async function showHome(token) {
@@ -385,24 +461,105 @@ async function showHome(token) {
   data.courses.forEach((c) => { APP.courses[c.id] = c; });
   const main = $("#main");
   const sug = data.courses.find((c) => c.id === data.suggested) || data.courses[0];
-  const page = h("div", { class: "page" });
+  const page = h("div", { class: "home" });
+  const room = main.clientWidth || innerWidth;
   if (sug) {
     const a = sug.next;
-    page.append(h("p", { class: "next-line" }, a
-      ? [h("b", {}, `${sug.code} ${a.name}`), ` · ${whenText(a)}`, a.topics.length ? ` · ${a.topics.join(", ")}` : ""]
-      : "No upcoming tests found in your deadlines."));
-    page.append(h("button", { class: "btn big", type: "button", onclick: () => startSession(sug.id) }, `Start session · ${sug.code}`));
-    page.append(h("p", { class: "under" }, reviewLine(sug)));
+    // Left: the suggested course's wafer on its vacuum chuck, under the inspection lamp.
+    const size = isPhone() ? Math.min(470, room - 32 - 46) : waferSize(470, Math.min(1320, room) - 128 - 56 - 440);
+    const stage = h("div", { class: "chuck-stage" }, h("div", { class: "pool", "aria-hidden": "true" }));
+    let chuck = YR.chuck(courseDies(sug), { size, course: sug.id, bracket: a ? a.name : "" });
+    stage.append(chuck);
+    // Right: the card. The caption is not a paragraph: the next-test line is the page's first <p>, the review line its second.
+    const legend = h("div", { class: "scope" });
+    const reading = h("div", { class: "reading", "aria-live": "off" });
+    const fillLegend = (dies, items) => {
+      const rows = [];
+      if (a) {
+        const cov = dies.filter((d) => d.quiz);
+        const known = cov.length && cov.every((d) => d.seen != null);
+        if (cov.length) rows.push(h("span", { class: "row" }, h("span", { class: "qb", "aria-hidden": "true" }),
+          h("span", {}, h("b", {}, a.name), ` covers ${cov.map((d) => d.tag).join(", ")}`,
+            known ? ` · ${cov.reduce((n, d) => n + d.seen, 0)} of ${cov.reduce((n, d) => n + d.slides, 0)} slides seen` : "")));
+      }
+      if (sug.reviews.count) {
+        const on = [...new Set((items || []).map((it) => it.deck).filter(Boolean))];
+        rows.push(h("span", { class: "row" }, h("span", { class: "inkdot", "aria-hidden": "true" }),
+          h("span", {}, h("b", {}, `${sug.reviews.count} due today`), on.length ? ` on ${on.join(", ")}` : "")));
+      }
+      if (dies.length) rows.push(h("span", { class: "row" }, h("span", { class: "swatch", style: `background:${YR.oxide(0.5)}`, "aria-hidden": "true" }),
+        h("span", {}, "Colour is how much of a deck you've seen: bare, then bronze, blue, gold when read")));
+      if (dies.length && !isPhone()) rows.push(reading);
+      legend.replaceChildren(...rows);
+      legend.hidden = !rows.length;
+    };
+    fillLegend(courseDies(sug), null);
+    const card = h("div", { class: "traveller paper" },
+      h("div", { class: "caption" }, lampEl(!!a), "Next test"),
+      h("p", { class: "next-line" + (a ? "" : " none") }, ...(a
+        ? [h("b", {}, `${sug.code} ${a.name}`), h("span", { class: "dotsep" }, " · "), h("span", { class: "when" }, whenText(a)),
+          ...(a.topics.length ? [h("span", { class: "dotsep" }, " · "), h("span", { class: "topics" }, a.topics.join(", "))] : [])]
+        : ["No upcoming tests found in your deadlines."])),
+      h("button", { class: "key go big block", type: "button", onclick: () => startSession(sug.id) }, `Start session · ${sug.code}`),
+      h("p", { class: "under" }, reviewLine(sug)),
+      legend);
+    page.append(stage, card);
+    // The inspection lamp (desktop, hover only): a soft highlight follows the pointer; the die under it is read out.
+    const lampOn = (dies) => {
+      if (isPhone() || stillMotion()) return;
+      const hero = $(".wafer-hero", chuck);
+      if (!hero) return;
+      const spec = h("span", { class: "spec", "aria-hidden": "true" });
+      hero.append(spec);
+      let raf = 0, at = null;
+      stage.onpointermove = (e) => {
+        at = e;
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          const r = hero.getBoundingClientRect();
+          hero.style.setProperty("--gx", `${at.clientX - r.left}px`);
+          hero.style.setProperty("--gy", `${at.clientY - r.top}px`);
+        });
+      };
+      stage.onpointerenter = () => stage.classList.add("lamp-on");
+      stage.onpointerleave = () => { stage.classList.remove("lamp-on"); reading.textContent = ""; };
+      stage.onpointerover = (e) => {
+        const die = e.target.closest?.("a.die");
+        const d = die && dies.find((x) => x.tag === die.dataset.tag);
+        reading.textContent = d ? [d.tag, d.title, d.seen != null ? `${d.seen} of ${d.slides} seen` : `${d.slides} slides`, stateLabel(d.state).split(" · ")[0],
+          d.due ? `${d.due} due today` : ""].filter(Boolean).join(" · ") : "";
+      };
+    };
+    lampOn(courseDies(sug));
+    // Then the counts: each die's colour and seen/total, the ink dots of today's reviews.
+    waferData(sug, token).then((got) => {
+      if (!got || !chuck.isConnected) return;
+      const dies = courseDies(sug, got.due);
+      const fresh = YR.chuck(dies, { size, course: sug.id, bracket: a ? a.name : "" });
+      chuck.replaceWith(fresh);
+      chuck = fresh;
+      fillLegend(dies, got.items);
+      lampOn(dies);
+    });
+  } else {
+    // An empty library: the chuck stands empty (its grooves and the vacuum port).
+    const size = isPhone() ? Math.min(300, room - 32) : 460;
+    page.append(h("div", { class: "chuck-stage" }, h("div", { class: "chuck-empty", style: `--d:${size}px`, "aria-hidden": "true" }, h("i"))),
+      h("div", { class: "welcome" }, h("h1", {}, "The table is empty"),
+        h("div", {}, "Your library has no courses yet. Put a course folder with a ", h("code", {}, "course.json"), " in your library and it appears here.")));
   }
-  const list = h("div", { class: "courses" });
+  // Below: every course, a row of course links (each with its small wafer).
+  const list = h("nav", { class: "courses", "aria-label": "Your courses" });
   for (const c of data.courses) {
     const a = c.next;
-    list.append(h("a", { class: "course-row", href: `#c=${encodeURIComponent(c.id)}` },
+    list.append(h("a", { class: "course-row" + (sug && c.id === sug.id ? " examined" : ""), href: `#c=${encodeURIComponent(c.id)}` },
+      dotsFor(c),
       h("span", { class: "name" }, h("b", {}, `${c.code} ${c.title}`),
         h("span", { class: "sub" }, a ? `${a.name} ${whenText(a)}` : `${c.topics.length} topics`)),
-      dotsFor(c), h("span", { class: "go-arrow", "aria-hidden": "true" }, "›")));
+      h("span", { class: "go-arrow", "aria-hidden": "true" }, "›")));
   }
-  page.append(list);
+  page.append(h("div", { class: "rack-wrap" }, data.courses.length ? h("div", { class: "rack-head", "aria-hidden": "true" }, "Your courses") : null, list));
   main.replaceChildren(page);
   main.focus({ preventScroll: true });
 }
@@ -421,20 +578,37 @@ async function showCourse(id, token) {
   if (token !== routeToken) return;
   const p = params();
   setCrumbs({ label: "Home", href: "#" }, { label: c.code });
-  const page = h("div", { class: "page" });
-  page.append(h("h1", { class: "page-title" }, c.code), h("p", { class: "page-sub" }, c.title));
-  if (c.next) page.append(h("p", { class: "next-line", style: "text-align:left" }, h("b", {}, c.next.name), ` · ${whenText(c.next)}`,
+  const page = h("div", { class: "cpage" });
+  const record = h("div", { class: "record" });
+  // Left (sticky): the map. The course's wafer on its chuck, its dies links to the decks, the next test's bracket.
+  const lecture = courseDeckOrder(c), dies = courseDies(c);
+  const solvedN = dies.filter((d) => d.state === "solved").length;
+  const room = isPhone() ? ($("#main").clientWidth || innerWidth) - 32 : 520;
+  const size = isPhone() ? Math.min(470, room - 46) : waferSize(dies.length > 12 ? 480 : 460, room);
+  let chuck = YR.chuck(dies, { size, course: id, bracket: c.next ? c.next.name : "", bare: true });
+  const map = h("div", { class: "map" },
+    h("div", { class: "stagecap" }, lampEl(dies.length > 0), dies.length ? `${dies.length} decks · ${solvedN} solved` : "No decks yet"),
+    chuck,
+    dies.length ? h("div", { class: "legend", "aria-hidden": "true" },
+      h("span", {}, h("span", { class: "sw", style: `background:${YR.oxide(0)}` }), "Not started"),
+      h("span", {}, h("span", { class: "sw", style: `background:${YR.oxide(0.5)}` }), "Part seen"),
+      h("span", {}, h("span", { class: "sw", style: `background:${YR.oxide(1)}` }), "Read"),
+      h("span", {}, YR.ico("check"), "Solved"),
+      h("span", {}, h("span", { class: "inkdot" }), "Review due today")) : null);
+  // Right: the record.
+  record.append(h("h1", { class: "page-title" }, c.code), h("p", { class: "page-sub" }, c.title));
+  if (c.next) record.append(h("p", { class: "next-line2" }, h("b", {}, c.next.name), ` · ${whenText(c.next)}`,
     c.next.topics.length ? ` · covers ${c.next.topics.join(", ")}` : "", c.next.assumed ? " (scope assumed)" : ""));
   const res = c.resume;
-  const actions = h("div", {},
-    h("button", { class: "btn block", type: "button", onclick: () => startSession(id) }, "Start session"),
-    h("p", { class: "under", style: "text-align:left" }, reviewLine(c)),
-    res ? h("a", { class: "link", href: `#c=${encodeURIComponent(id)}&d=${encodeURIComponent(res.deck)}&s=${res.slide}` },
-      `Continue reading: ${res.deck} · slide ${res.slide} ›`) : null,
-    res ? h("p", { class: "under", style: "text-align:left" }, h("button", { class: "link", type: "button",
+  const actions = h("div", { class: "actions-col" },
+    h("button", { class: "key go big block", type: "button", onclick: () => startSession(id) }, "Start session"),
+    h("p", { class: "under" }, reviewLine(c)),
+    res ? h("div", { class: "continue" }, h("a", { class: "link", href: `#c=${encodeURIComponent(id)}&d=${encodeURIComponent(res.deck)}&s=${res.slide}` },
+      `Continue reading: ${res.deck} · slide ${res.slide} ›`)) : null,
+    res ? h("p", { class: "under" }, h("button", { class: "link", type: "button",
       title: "Exam-style questions from a range of decks, in the format of a practice paper, worked on paper",
       onclick: () => { APP.pending = { drill: true }; go({ c: id, d: res.deck, s: res.slide }); } }, "Exam drill ›")) : null);
-  page.append(actions);
+  record.append(actions);
   const topics = h("div", { class: "topics" });
   const openTopic = p.t || (res && findDeck(c, res.deck)?.topic);
   for (const t of c.topics) {
@@ -443,19 +617,22 @@ async function showCourse(id, token) {
     const btn = h("button", { type: "button", "aria-expanded": String(t.name === openTopic),
       onclick: () => { box.classList.toggle("open"); btn.setAttribute("aria-expanded", box.classList.contains("open")); } },
       h("span", { class: "caret", "aria-hidden": "true" }, "›"), h("b", {}, t.name),
-      h("span", { class: "muted small", title: `${solved} of ${t.decks.length} decks solved` }, `${solved}/${t.decks.length}`));
+      h("span", { class: "count", title: `${solved} of ${t.decks.length} decks solved` }, `${solved}/${t.decks.length}`));
     const decks = h("div", { class: "decks" }, ...t.decks.map((d) => deckRow(id, d)));
     if (t.read_more) decks.append(h("p", { class: "read-more" }, `Textbook: ${t.read_more}`));
     box.append(btn, decks);
     topics.append(box);
   }
-  page.append(topics);
+  if (c.topics.length) record.append(topics);
   // Homework and practice exams: a list of their own, apart from the topics.
-  if (c.practice?.length) page.append(h("section", { class: "practice-list" + (p.t === "Practice" ? " open" : "") },
+  if (c.practice?.length) record.append(h("section", { class: "practice-list" + (p.t === "Practice" ? " open" : "") },
     h("h2", {}, "Practice"), h("p", { class: "muted small" }, "Homework and practice exams"),
     ...c.practice.map((d) => deckRow(id, d, "pages"))));
+  if (!lecture.length && !(c.practice || []).length) record.append(h("div", { class: "nodecks-note" },
+    "This course has no decks yet. Add a deck folder under ", h("b", {}, "decks/"), " and it appears here the next time you open the page."));
+  const docs = h("div", { class: "docs" });
   if (c.notes.length) {
-    page.append(h("p", { class: "notes-line" }, "Your class notes: ",
+    docs.append(h("p", { class: "notes-line" }, "Your class notes: ",
       ...c.notes.map((n, i) => {
         const k = c.notes.slice(0, i).filter((x) => x.week === n.week).length;
         return h("a", { href: `#c=${encodeURIComponent(id)}&notes=${encodeURIComponent(n.path)}` }, `W${n.week}${k ? ` (${k + 1})` : ""}`);
@@ -467,17 +644,45 @@ async function showCourse(id, token) {
   for (const kind of ["exams", "labs", "assignments", ...other, "tutor"]) {
     const groups = c.docs.filter((g) => g.kind === kind);
     if (!groups.length) continue;
-    page.append(h("p", { class: "notes-line" }, `${Object.hasOwn(label, kind) ? label[kind] : kind}: `,
+    docs.append(h("p", { class: "notes-line" }, `${Object.hasOwn(label, kind) ? label[kind] : kind}: `,
       ...groups.flatMap((g) => [g.name ? h("span", { class: "muted" }, `${g.name} `) : null,
         ...g.files.map((f) => h("a", { href: `#c=${encodeURIComponent(id)}&notes=${encodeURIComponent(f.path)}` }, f.name))])));
   }
+  if (docs.childElementCount) record.append(docs);
+  page.append(map, record);
   $("#main").replaceChildren(page);
   if (p.t) $(".topic.open, .practice-list.open")?.scrollIntoView({ block: "center" });
+  flipWafer(id, chuck);
+  // The linked highlight: a deck row and its die light together (hover or focus on either).
+  const light = (tag, on) => {
+    if (!tag) return;
+    $$(`.deck-row[data-tag="${CSS.escape(tag)}"], .wafer-svg a.die[data-tag="${CSS.escape(tag)}"]`, page).forEach((el) => el.classList.toggle("lit", on));
+  };
+  const tagAt = (e) => e.target.closest?.(".deck-row[data-tag], .wafer-svg a.die[data-tag]")?.dataset.tag;
+  page.addEventListener("pointerover", (e) => light(tagAt(e), true));
+  page.addEventListener("pointerout", (e) => light(tagAt(e), false));
+  page.addEventListener("focusin", (e) => light(tagAt(e), true));
+  page.addEventListener("focusout", (e) => light(tagAt(e), false));
+  // Then the counts: each die's colour and seen/total, the swatches and rows, and today's ink dots.
+  if (dies.length) waferData(c, token).then((got) => {
+    if (!got || !chuck.isConnected) return;
+    const fresh = YR.chuck(courseDies(c, got.due), { size, course: id, bracket: c.next ? c.next.name : "", bare: true });
+    chuck.replaceWith(fresh);
+    chuck = fresh;
+    for (const row of $$(".deck-row[data-tag]", page)) {
+      const d = findDeck(c, row.dataset.tag);
+      if (!d) continue;
+      const sw = $(".swatch", row);
+      if (sw) sw.replaceWith(swatch(id, d, { title: stateLabel(d.state), due: got.due[d.tag] || 0 }));
+      const meta = $(".meta", row), n = APP.seen[id] && APP.seen[id][d.tag];
+      if (meta && d.state !== "read" && n && !row.closest(".practice-list")) meta.textContent = `${n} of ${d.slides} slides`;
+    }
+  });
 }
 
 function deckRow(id, d, unit = "slides") {
-  return h("a", { class: "deck-row", href: `#c=${encodeURIComponent(id)}&d=${encodeURIComponent(d.tag)}&s=${d.last || 1}` },
-    h("span", { class: `dot ${d.state}`, title: stateLabel(d.state) }),
+  return h("a", { class: "deck-row", "data-tag": d.tag, href: `#c=${encodeURIComponent(id)}&d=${encodeURIComponent(d.tag)}&s=${d.last || 1}` },
+    swatch(id, d, { title: stateLabel(d.state) }),
     h("span", { class: "t" }, h("b", {}, d.tag), ` · ${d.title}`),
     h("span", { class: "chip week" }, `W${d.week}`),
     h("span", { class: "meta" }, d.state === "read" ? "Solve one to finish" : `${d.slides} ${unit}`));
@@ -588,19 +793,24 @@ function keepTutor() {
 }
 
 function buildViewer() {
+  // The stage bed holds the slide in its keyline; jog keys at the sides; the Text sheet rises from the lip below, where
+  // the readout sits (the field map, the counter, Text) and, with the tutor closed, its Ask box.
   const stage = h("section", { class: "stage", id: "stage" },
     h("div", { class: "stage-main", id: "stage-main" }),
-    h("div", { class: "stage-foot" },
+    h("button", { class: "jog prev", id: "prev", type: "button", "aria-label": "Previous slide (←)", onclick: () => step(-1) }, ico("prev")),
+    h("button", { class: "jog next", id: "next", type: "button", "aria-label": "Next slide (→)", onclick: () => step(1) }, ico("next")),
+    h("div", { class: "transcript paper", id: "transcript", hidden: true }, h("div", { class: "inner", id: "transcript-inner" })),
+    h("div", { class: "lip stage-foot" },
       h("span", { class: "asked", id: "asked" }),
-      h("span", { class: "mob-arrows" },
-        h("button", { type: "button", "aria-label": "Previous slide", onclick: () => step(-1) }, "‹"),
-        h("span", { class: "counter", id: "counter-m" }),
-        h("button", { type: "button", "aria-label": "Next slide", onclick: () => step(1) }, "›")),
-      h("span", { class: "counter", id: "counter" }),
-      h("button", { class: "chip outline", id: "text-btn", type: "button", "aria-pressed": "false", title: "Slide text (T)", onclick: () => toggleText() }, "Text")),
-    h("button", { class: "nav-arrow prev", id: "prev", type: "button", "aria-label": "Previous slide (←)", onclick: () => step(-1) }, "‹"),
-    h("button", { class: "nav-arrow next", id: "next", type: "button", "aria-label": "Next slide (→)", onclick: () => step(1) }, "›"),
-    h("div", { class: "transcript", id: "transcript", hidden: true }, h("div", { class: "inner", id: "transcript-inner" })));
+      h("div", { class: "readout" },
+        h("span", { class: "mob-arrows" },
+          h("button", { class: "key", type: "button", "aria-label": "Previous slide", onclick: () => step(-1) }, ico("prev")),
+          h("span", { class: "counter", id: "counter-m" }),
+          h("button", { class: "key", type: "button", "aria-label": "Next slide", onclick: () => step(1) }, ico("next"))),
+        h("span", { class: "fieldmap", id: "fieldmap", "aria-hidden": "true" }),
+        h("span", { class: "counter", id: "counter" }),
+        h("button", { class: "key small textkey", id: "text-btn", type: "button", "aria-pressed": "false", title: "Slide text (T)", onclick: () => toggleText() }, "Text"),
+        h("span", { class: "zoomtag", id: "zoomtag", hidden: true, "aria-hidden": "true" }, "2×"))));
   const tutor = h("aside", { class: "tutor", id: "tutor", "aria-label": "Tutor" });
   const resizer = h("div", { class: "resizer", id: "resizer", role: "separator", "aria-orientation": "vertical", tabindex: "0",
     "aria-label": "Resize the tutor panel (drag, or ← → keys; double-click to reset)", title: "Drag to resize · double-click to reset", hidden: true });
@@ -626,7 +836,16 @@ function buildViewer() {
   stageObserver.disconnect();
   stageObserver.observe(sm);
   APP.text = false; APP.zoom = false;
+  APP.marksFor = null;
   if (APP.tutor === "focus") APP.tutor = "open";
+}
+
+// The slide's frame: the 1 px quartz keyline round 6 px of bed, and the four alignment marks outside its corners.
+function reticle(...kids) {
+  const r = h("div", { class: "reticle" });
+  r.innerHTML = YR.marks();
+  r.append(...kids);
+  return r;
 }
 
 const slideSrc = (course, tag, n) => `/api/slide?course=${encodeURIComponent(course)}&tag=${encodeURIComponent(tag)}&n=${n}`;
@@ -638,27 +857,52 @@ function showSlide() {
   if (!sm) return;
   const end = n > d.slides;
   sm.classList.toggle("zoomed", false); APP.zoom = false;
+  const zt = $("#zoomtag");
+  if (zt) zt.hidden = true;
   const { prev: prevDeck, next: nextDeck } = neighbourDecks(d);
+  // The marks converge once when a deck opens ("aligned"); each later step ticks them. The image never moves.
+  const deckKey = `${d.course}/${d.tag}`, motion = APP.marksFor === deckKey ? "lock" : "align";
+  APP.marksFor = deckKey;
   if (end) {
     sm.classList.remove("portrait");
-    sm.replaceChildren(h("div", { class: "end-card" },
+    const st = d.state || {};
+    const ret = reticle(h("div", { class: "plate end-card" }, h("div", { class: "inner" },
+      st.solved ? h("span", { class: "state" }, YR.ico("check"), "Solved")
+        : st.read ? h("span", { class: "state" }, h("span", { class: "swatch", style: `background:${YR.oxide(1)}`, "aria-hidden": "true" }), "Read · solve one to finish") : null,
       h("h2", {}, `End of ${d.tag}`),
       h("p", {}, d.state.solved ? "You've solved a problem from this deck." : "Solve one problem from it to finish the deck."),
-      h("button", { class: "btn", type: "button", onclick: () => startPracticeInPanel({ kind: "deck" }) }, "Try one"),
+      h("button", { class: "btn go", type: "button", onclick: () => startPracticeInPanel({ kind: "deck" }) }, "Try one"),
       h("div", { class: "deck-links" },
         prevDeck ? h("a", { class: "link quiet", href: `#c=${encodeURIComponent(d.course)}&d=${encodeURIComponent(prevDeck.tag)}&s=${prevDeck.slides}` }, `‹ Previous deck: ${prevDeck.tag}`) : null,
-        nextDeck ? h("a", { class: "link", href: `#c=${encodeURIComponent(d.course)}&d=${encodeURIComponent(nextDeck.tag)}&s=1` }, `Next deck: ${nextDeck.tag} ›`) : null)));
+        nextDeck ? h("a", { class: "link", href: `#c=${encodeURIComponent(d.course)}&d=${encodeURIComponent(nextDeck.tag)}&s=1` }, `Next deck: ${nextDeck.tag} ›`) : null))));
+    sm.replaceChildren(ret);
+    YR.moveMarks(ret, motion);
+    ghostKeyline(ret);
   } else {
-    let img = $(".slide-img", sm);
-    if (!img) { img = h("img", { class: "slide-img", alt: "", draggable: "false" }); sm.replaceChildren(img); }
+    let img = $(".slide-img", sm), ret = img && img.closest(".reticle");
+    if (!img || !ret) {
+      img = h("img", { class: "slide-img", alt: "", draggable: "false" });
+      ret = reticle(h("div", { class: "plate missing-plate", "aria-hidden": "true" }, "No image for this slide"), img);
+      sm.replaceChildren(ret);
+    }
+    ret.classList.remove("missing");
     img.style.opacity = ".001";
-    img.onload = () => { fitSlide(); img.style.opacity = "1"; };
+    let moved = false;
+    const settle = () => {
+      if (moved || !img.isConnected) return;
+      moved = true;
+      YR.moveMarks(ret, motion);
+      if (motion === "align") ghostKeyline(ret);
+    };
+    img.onload = () => { ret.classList.remove("missing"); fitSlide(); img.style.opacity = "1"; settle(); };
+    img.onerror = () => { if (img.isConnected) { ret.classList.add("missing"); fitSlide(); } settle(); };
     const s = d.slides_text[n - 1];
     img.alt = s && s.title ? `Slide ${n}: ${s.title}` : `Slide ${n}`;
     img.src = slideUrl(n);
     if (n < d.slides) { const pre = new Image(); pre.src = slideUrl(n + 1); }
   }
   markSidenavSlide(n);
+  drawFieldMap();
   const label = end ? `${d.slides} / ${d.slides}` : `${n} / ${d.slides}`;
   $("#counter").textContent = label; $("#counter-m").textContent = label;
   // At the edges of a deck the arrows carry on into the previous / next deck.
@@ -672,24 +916,49 @@ function showSlide() {
   if (location.hash !== hash) history.replaceState(null, "", hash);
   clearTimeout(seenTimer);
   if (!end) seenTimer = setTimeout(async () => {
-    try { const r = await api("/api/seen", { course: d.course, tag: d.tag, n }); d.state = r.state; } catch { /* offline */ }
+    try {
+      const r = await api("/api/seen", { course: d.course, tag: d.tag, n });
+      d.state = r.state;
+      noteSeen(d.course, d.tag, r.state);
+      if (APP.deck === d) drawFieldMap();
+    } catch { /* offline */ }
   }, 500);
+}
+
+// The field map in the lip: one square per slide, seen ones filled, the current one under white light.
+function drawFieldMap() {
+  const box = $("#fieldmap"), d = APP.deck;
+  if (!box || !d) return;
+  const seen = new Set((d.state && d.state.seen) || []);
+  const here = APP.n <= d.slides ? APP.n : 0;
+  if (box.dataset.deck !== `${d.course}/${d.tag}` || box.childElementCount !== d.slides) {
+    const fresh = YR.fieldMap(d.slides, seen, here);
+    fresh.id = "fieldmap";
+    fresh.dataset.deck = `${d.course}/${d.tag}`;
+    box.replaceWith(fresh);
+  } else YR.markField(box, seen, here);
 }
 
 // Contain the slide in the stage, allowing up to 1.5x its native size; portrait pages (as in
 // web lessons) fill a readable column and scroll instead of shrinking to fit the height.
 function fitSlide() {
-  const sm = $("#stage-main"), img = sm && $(".slide-img", sm);
-  if (!img || !img.naturalWidth || APP.zoom) return;
+  const sm = $("#stage-main"), ret = sm && $(".reticle", sm), img = ret && $(".slide-img", ret);
+  if (!sm || !ret || APP.zoom) return;
+  const cs = getComputedStyle(sm);
+  // (the keyline's 6 px of bed on each side are the frame's, not the slide's)
+  const rp = parseFloat(getComputedStyle(ret).paddingLeft) * 2 || 0;
+  const w = sm.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - rp;
+  let hgt = sm.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - rp;
+  if (isPhone()) {   // the slide sizes the stage on a phone, so measure the room around it, not the slide itself
+    const st = $("#stage"), foot = $(".stage-foot", st);
+    if (st) hgt = st.clientHeight - (foot ? foot.offsetHeight : 0) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - rp;
+  }
+  // An empty plate (the end card, or a slide whose image is missing) takes the room a 16:9 slide would.
+  const plate = ret.classList.contains("missing") ? $(".missing-plate", ret) : $(".end-card", ret);
+  if (plate) plate.style.width = `${Math.max(200, Math.floor(Math.min(w, hgt * 16 / 9, 960)))}px`;
+  if (!img || !img.naturalWidth) return;
   const portrait = img.naturalHeight > img.naturalWidth * 1.1;
   sm.classList.toggle("portrait", portrait);
-  const cs = getComputedStyle(sm);
-  const w = sm.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-  let hgt = sm.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  if (isPhone()) {   // the slide sizes the stage on a phone, so measure the room around it, not the slide itself
-    const v = $(".viewer"), st = $("#stage"), foot = $(".stage-foot", st);
-    if (v && st) hgt = (v.classList.contains("ask-open") ? v.clientHeight * 0.42 : st.clientHeight) - (foot ? foot.offsetHeight : 0);
-  }
   const k = portrait ? Math.min(w / img.naturalWidth, 760 / img.naturalWidth, 1.5)
                      : Math.min(w / img.naturalWidth, hgt / img.naturalHeight, isPhone() ? 9 : 1.5);
   img.style.width = Math.floor(img.naturalWidth * k) + "px";
@@ -732,7 +1001,7 @@ function fillTranscript() {
   if (!s) { inner.replaceChildren(); return; }
   inner.replaceChildren(h("h3", {}, `Slide ${s.n}${s.title ? " · " + s.title : ""}`),
     s.raw ? h("p", { class: "muted small" }, "Text layer only; equations and diagrams may be missing.") : null,
-    s.raw ? h("pre", { style: "white-space:pre-wrap;font-family:inherit;background:none;padding:0" }, s.md) : renderMd(s.md, APP.deck.course));
+    s.raw ? h("pre", { class: "raw", style: "white-space:pre-wrap;font-family:inherit;background:none;padding:0" }, s.md) : renderMd(s.md, APP.deck.course));
 }
 
 function toggleZoom() {
@@ -740,6 +1009,8 @@ function toggleZoom() {
   if (!sm || !$(".slide-img", sm)) return;
   APP.zoom = !APP.zoom;
   sm.classList.toggle("zoomed", APP.zoom);
+  const zt = $("#zoomtag");
+  if (zt) zt.hidden = !APP.zoom;
   const img = $(".slide-img", sm);
   if (APP.zoom) { img.style.width = img.naturalWidth * 2 + "px"; } else fitSlide();
 }
@@ -897,8 +1168,18 @@ function chatBar(chat) {
     chat.practice ? topicPracticeStatus(chat.practice) : null);
 }
 
+// The course's current chat switches (New chat here, an earlier chat opened, another device's New chat / open / delete):
+// a question still being answered belongs to the chat it was asked in. Each turn remembers how many switches there had
+// been when it was asked; if it finishes after a switch, in a chat other than the one now on screen, its question and
+// answer leave the screen and that chat is not brought back (the answer is saved in it on the hub).
+APP.chatGen = {};
+const chatGen = (course) => APP.chatGen[course] || 0;
+function chatSwitched(course) { if (course) APP.chatGen[course] = chatGen(course) + 1; }
+const staleTurn = (gen, course, chatId) => gen !== chatGen(course) && (APP.deck && APP.deck.course === course && APP.deck.chat ? APP.deck.chat.id : null) !== chatId;
+
 async function newChat() {
   const d = APP.deck;
+  chatSwitched(d.course);
   try { await api("/api/chat/new", { course: d.course, client: DRAFT.client }); } catch { /* the next question still starts fresh */ }
   if (d.chat) d.chats = [{ id: d.chat.id, title: d.chat.title, updated: d.chat.updated }, ...(d.chats || [])].slice(0, 5);
   d.chat = null;
@@ -911,6 +1192,7 @@ async function newChat() {
 async function openChat(id) {
   try {
     const r = await api("/api/chat/open", { id, client: DRAFT.client });
+    chatSwitched(r.course);
     APP.tutor = "open";
     // One chat per course: in a deck of its course, it opens beside that deck; otherwise go to the deck it started on.
     if (APP.deck && APP.deck.course === r.course) {
@@ -929,36 +1211,38 @@ function renderTutor() {
     cancelDictation();
     setTutor("closed");
     // Closed, the tutor is an ask bar under the slide: sending opens the panel with the question in it.
+    // Closed, the tutor is an Ask box machined into the stage's lip: sending opens the station with the question in it.
     t.replaceChildren(h("div", { class: "askbar" },
-      h("span", { class: "askbar-mark", "aria-hidden": "true" }, "✦"),
       composeBox(composeHint(), (q, spoken) => tutorAsk(replyMode(), q, { spoken })),
       h("button", { class: "icon-btn askbar-open", type: "button", title: "Open the tutor", "aria-label": "Open the tutor",
-        onclick: () => { APP.tutor = "open"; renderTutor(); $("#ask-input")?.focus(); } }, "⇤")));
+        onclick: () => { APP.tutor = "open"; renderTutor(); $("#ask-input")?.focus(); } }, ico("open"))));
     return;
   }
   setTutor("open");
+  // Open: the station beside the stage, honey paper in a dark bezel.
+  const act = (label, onclick, title = null) => h("button", { class: "key", type: "button", title, onclick }, label);
   t.replaceChildren(h("div", { class: "panel" },
     h("div", { class: "panel-head" }, h("h2", {}, "Tutor"), h("span", { class: "muted small", id: "tutor-where" }), readTools(),
       h("button", { class: "link quiet new-chat", type: "button", id: "read-btn", title: "Reading view: the chat as full-width pages, like a PDF (R)", onclick: toggleReading }, "Read"),
       h("button", { class: "link quiet new-chat", type: "button", title: "Start a new chat in this course", onclick: newChat }, "New chat"),
       h("button", { class: "link quiet new-chat", type: "button", title: "Print the chat or save it as a PDF", onclick: () => printChat(APP.deck.chat, APP.deck) }, "Print"),
       h("details", { class: "more-menu" },
-        h("summary", { class: "icon-btn", title: "More", "aria-label": "More" }, "⋯"),
+        h("summary", { class: "icon-btn", title: "More", "aria-label": "More" }, ico("more")),
         h("div", { class: "more-pop", role: "menu", onclick: (e) => { if (e.target.closest("button")) e.currentTarget.parentElement.open = false; } },
           h("button", { type: "button", role: "menuitem", onclick: () => copyChat(APP.deck.chat, APP.deck) }, "Copy chat as Markdown"))),
-      h("button", { class: "icon-btn", type: "button", "aria-label": "Close the tutor", onclick: () => { APP.tutor = "closed"; renderTutor(); } }, "×")),
+      h("button", { class: "icon-btn", type: "button", "aria-label": "Close the tutor", onclick: () => { APP.tutor = "closed"; renderTutor(); } }, ico("close"))),
     h("div", { class: "panel-actions" },
       scopeSwitch(),
       h("div", { class: "links" },
-        h("button", { class: "link", type: "button", title: "Every concept in this deck at a glance (always the whole deck)", onclick: () => tutorAsk("map_deck") }, "Big picture"),
-        h("button", { class: "link", type: "button", onclick: () => tutorAsk("example") }, "Worked example"),
-        h("button", { class: "link", type: "button", onclick: () => tutorAsk("explain") }, "Explain simply"),
-        h("button", { class: "link", type: "button", title: "An oral exam: one question at a time, follow-ups on weak answers, a summary at the end", onclick: () => tutorAsk("grill") }, "Grill me"),
-        h("button", { class: "link", type: "button", title: "Exam-style questions from a range of decks, in the format of a practice paper, solved on paper: hints, marks, then the written solution", onclick: () => openDrillSetup() }, "Exam drill"),
-        h("button", { class: "link", type: "button", title: "Topic by topic through the whole deck: the concepts, then every problem solved with one for you to try (/practice)", onclick: () => tutorAsk("practice") }, "Practice by topic"),
-        h("button", { class: "link", type: "button", onclick: () => tutorAsk("quiz") }, "Quiz prep"),
-        h("button", { class: "link", type: "button", title: "What to know first: prerequisites, rules and symbols", onclick: () => tutorAsk("before") }, "Before you start"),
-        h("button", { class: "link", type: "button", title: "Methods, formulas and shortcuts to copy onto your sheet (always the whole deck)", onclick: () => tutorAsk("cheatsheet_deck") }, "Cheat sheet"))),
+        act("Big picture", () => tutorAsk("map_deck"), "Every concept in this deck at a glance (always the whole deck)"),
+        act("Worked example", () => tutorAsk("example")),
+        act("Explain simply", () => tutorAsk("explain")),
+        act("Grill me", () => tutorAsk("grill"), "An oral exam: one question at a time, follow-ups on weak answers, a summary at the end"),
+        act("Exam drill", () => openDrillSetup(), "Exam-style questions from a range of decks, in the format of a practice paper, solved on paper: hints, marks, then the written solution"),
+        act("Practice by topic", () => tutorAsk("practice"), "Topic by topic through the whole deck: the concepts, then every problem solved with one for you to try (/practice)"),
+        act("Quiz prep", () => tutorAsk("quiz")),
+        act("Before you start", () => tutorAsk("before"), "What to know first: prerequisites, rules and symbols"),
+        act("Cheat sheet", () => tutorAsk("cheatsheet_deck"), "Methods, formulas and shortcuts to copy onto your sheet (always the whole deck)"))),
     h("div", { class: "thread", id: "thread", "aria-live": "polite", tabindex: "-1" }),
     h("div", { class: "ask-area" }, viewSwitch(),
       composeBox(composeHint(), (q, spoken) => tutorAsk(replyMode(), q, { spoken })), voiceRow())));
@@ -996,7 +1280,7 @@ function openSide({ anchor, para = "", selection = false, nested = false }) {
   const thread = h("div", { class: "side-thread", "aria-live": "polite" });
   const ta = h("textarea", { rows: "1", placeholder: selection ? "What do you want to know about this?" : "Ask a follow-up", "aria-label": "Side question" });
   const form = h("form", { class: "compose side-compose", onsubmit: (e) => { e.preventDefault(); const q = ta.value.trim(); if (!q) return; ta.value = ""; sideAsk(q); } },
-    ta, h("button", { class: "btn ghost", type: "submit" }, "Ask"));
+    h("span", { class: "mark", "aria-hidden": "true" }, "✦"), ta, h("button", { class: "btn ghost", type: "submit" }, "Ask"));
   ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
   const el = h("section", { class: "side-sheet", role: "dialog", "aria-label": "Side question" },
     h("div", { class: "side-head" },
@@ -1029,12 +1313,20 @@ function sideBack() {
   $("#tutor .panel")?.append(APP.side.el);
 }
 
-async function sideAsk(question) {
-  const s = APP.side;
-  if (!s || s.busy) return;
+async function sideAsk(question, s = APP.side, shown = false) {
+  if (!s) return;
+  // A follow-up sent while the side answer is still being written waits its turn: shown at once, asked after it.
+  if (s.busy) {
+    if (question) {
+      (s.queued = s.queued || []).push(question);
+      s.thread.append(h("p", { class: "msg-q" }, question));
+      s.thread.scrollTop = s.thread.scrollHeight;
+    }
+    return;
+  }
   if (!s.id && !question && s.selection) return;      // a selection waits for the student's question
   s.busy = true;
-  if (question) s.thread.append(h("p", { class: "msg-q" }, question));
+  if (question && !shown) s.thread.append(h("p", { class: "msg-q" }, question));
   const wait = h("p", { class: "waiting" }, "Thinking…");
   const live = h("div", { class: "msg-a" });
   s.thread.append(wait);
@@ -1062,6 +1354,7 @@ async function sideAsk(question) {
     (live.isConnected ? live : wait).replaceWith(h("p", { class: "err" }, e.message));
   } finally {
     s.busy = false;
+    if (s.queued && s.queued.length && (APP.side === s || sideStack.includes(s))) sideAsk(s.queued.shift(), s, true);
   }
 }
 
@@ -1115,7 +1408,7 @@ const tryKind = () => (APP.scope === "deck" ? "deck" : "try");
 function scopeSwitch() {
   const mk = (value, label) => h("button", { type: "button", role: "radio", "aria-checked": String(APP.scope === value),
     class: APP.scope === value ? "on" : "", onclick: () => { APP.scope = value; store.set("scope", value); renderTutor(); } }, label);
-  return h("div", { class: "scope-switch", role: "radiogroup", "aria-label": "Work on" }, mk("slide", "This slide"), mk("deck", "Whole deck"));
+  return h("div", { class: "scope-switch selector", role: "radiogroup", "aria-label": "Work on" }, mk("slide", "This slide"), mk("deck", "Whole deck"));
 }
 
 // ------------------------------------------------------------ live draft
@@ -1347,14 +1640,14 @@ function photoPicker(camera, onFiles) {
 function attachButton() {
   const items = isPhone() ? [["Take a photo", () => photoPicker(true, attachPhotos)], ["Choose a picture", () => photoPicker(false, attachPhotos)]]
     : [["Choose a file", () => photoPicker(false, attachPhotos)], APP.phoneUrl ? ["Take it with your phone", () => sendFromPhone({ ask: DRAFT.course })] : null].filter(Boolean);
-  const menu = h("ul", { class: "attach-menu", role: "menu", hidden: true },
+  const menu = h("ul", { class: "attach-menu pop", role: "menu", hidden: true },
     items.map(([label, fn]) => h("li", { role: "menuitem", tabindex: "-1", onclick: () => { menu.hidden = true; fn(); } }, label)));
-  const b = h("button", { class: "btn ghost attach", type: "button", title: "Attach a photo: it goes with your next question",
+  const b = h("button", { class: "icon-btn attach", type: "button", title: "Attach a photo: it goes with your next question",
     "aria-label": "Attach a photo", "aria-haspopup": items.length > 1 ? "menu" : null, onclick: () => {
       if (items.length === 1) return items[0][1]();
       menu.hidden = !menu.hidden;
       if (!menu.hidden) setTimeout(() => document.addEventListener("click", () => { menu.hidden = true; }, { once: true }));
-    } }, "📷");
+    } }, ico("camera"));
   return h("span", { class: "attach-wrap" }, menu, b);
 }
 
@@ -1376,8 +1669,8 @@ function liveTurn(kind, t) {
   if (kind === "turn_start") {
     if (r || !deck || deck.course !== DRAFT.course) return;
     const where = t.whole || String(t.mode).endsWith("_deck") ? ` · ${t.tag}` : ` · ${t.tag !== deck.tag ? `${t.tag} ` : ""}s${t.n}`;
-    r = { d: deck, n: t.n, tag: t.tag, pending: "", timer: 0,
-      q: qMeta(h("p", { class: "msg-q" }, (t.spoken || t.mode === "voice" ? "🎙 " : "") + askText(t.mode, t.question), h("span", { class: "where" }, where),
+    r = { d: deck, n: t.n, tag: t.tag, pending: "", timer: 0, gen: chatGen(deck.course),
+      q: qMeta(h("p", { class: "msg-q remote" }, (t.spoken || t.mode === "voice" ? "🎙 " : "") + askText(t.mode, t.question), h("span", { class: "where" }, where),
         t.photos && t.photos.length ? photoThumbs(deck.course, t.photos) : null), { deck: t.tag, slide: t.n, whole: t.whole, mode: t.mode }),
       wait: h("p", { class: "waiting" }, t.status ? `${t.status}…` : "Answering a question from another device…"),
       ans: answerView(deck.course) };
@@ -1400,6 +1693,10 @@ function liveTurn(kind, t) {
     if (r.pending) { r.ans.feed(r.pending); r.pending = ""; }       // (the last piece, still waiting to be painted)
     REMOTE.delete(t.turn);
     TURNS.delete(r);
+    if (kind === "turn_done" && staleTurn(r.gen, r.d.course, t.chat)) {   // asked before a chat switch: not this chat's
+      r.q.remove(); r.ans.root.remove(); r.wait.remove();
+      return;
+    }
     if (kind === "turn_done") liveRefresh(t.chat, r);
     else if (r.wait.isConnected) r.wait.replaceWith(h("p", { class: "err" }, t.error || "Something went wrong."));
   }
@@ -1408,6 +1705,7 @@ function liveTurn(kind, t) {
 // The answer as it's written, painted a few times a second (not on every piece).
 function liveFeed(r, text) {
   r.wait.textContent = "Writing…";
+  r.wait.classList.add("still");
   r.pending += text;
   if (r.timer) return;
   r.timer = setTimeout(() => {
@@ -1429,6 +1727,7 @@ async function liveRefresh(chatId, r) {
   if (!APP.deck || APP.deck.course !== deck.course) return;          // gone to another course meanwhile
   deck = APP.deck;
   const old = deck.chat;
+  if (!r && old && old.id !== chat.id) chatSwitched(deck.course);    // (caught up after a switch this page didn't hear)
   if (old && old.id === chat.id)
     chat.messages = chat.messages.map((m, i) => (old.messages[i] && old.messages[i].role === m.role && old.messages[i].text === m.text ? old.messages[i] : m));
   else if (old) deck.chats = [{ id: old.id, title: old.title, updated: old.updated }, ...(deck.chats || []).filter((c) => c.id !== chat.id)].slice(0, 5);
@@ -1442,7 +1741,9 @@ async function liveRefresh(chatId, r) {
 // goes where the chat shown says.
 async function liveChatSwitch(e) {
   const deck = APP.deck;
-  if (!deck || deck.course !== DRAFT.course || (deck.chat ? deck.chat.id : null) === e.chat) return;
+  if (!deck || deck.course !== DRAFT.course) return;
+  chatSwitched(deck.course);        // (even with no change on screen: a turn being answered belongs to the chat before)
+  if ((deck.chat ? deck.chat.id : null) === e.chat) return;
   if (e.chat) return liveRefresh(e.chat, null);
   if (deck.chat) deck.chats = [{ id: deck.chat.id, title: deck.chat.title, updated: deck.chat.updated }, ...(deck.chats || [])].slice(0, 5);
   deck.chat = null;
@@ -1456,8 +1757,8 @@ function composeBox(placeholder, onSend) {
   // A new box starts with the course's live draft (empty if there's none); one drawn mid-dictation takes over the
   // text so far.
   if (DICT.state === "idle") { ta.value = DRAFT.local; DICT.spoken = DRAFT.spoken; } else ta.value = DICT.last;
-  const send = h("button", { class: "btn ghost", id: "ask-send", type: "submit" }, "Ask");
-  const menu = h("ul", { class: "slash-menu", id: "slash-menu", role: "listbox", hidden: true });
+  const send = h("button", { class: "key ghost", id: "ask-send", type: "submit" }, "Ask");
+  const menu = h("ul", { class: "slash-menu pop", id: "slash-menu", role: "listbox", hidden: true });
   const tray = h("div", { class: "ask-photos", id: "ask-photos", hidden: true });
   const empty = () => !ta.value.trim() && !DRAFT.photos.length;
   const form = h("form", { class: "compose", onsubmit: (e) => {
@@ -1474,7 +1775,8 @@ function composeBox(placeholder, onSend) {
     draftTyped(ta);                                 // sent: the box empties on the other devices too
     if (slash) slash.run(spoken); else onSend(q, spoken);
     send.classList.toggle("ghost", empty());
-  } }, menu, tray, ta, attachButton(), micOk() ? dictateButton(ta) : null, send);
+  } }, menu, tray, h("div", { class: "opline" }, h("span", { class: "mark", "aria-hidden": "true" }, "✦"),
+    ta, attachButton(), micOk() ? dictateButton(ta) : null, send));
   const images = (list) => [...(list || [])].filter((f) => f.type.startsWith("image/"));
   ta.addEventListener("paste", (e) => { const fs = images(e.clipboardData && e.clipboardData.files); if (fs.length) { e.preventDefault(); attachPhotos(fs); } });
   form.addEventListener("dragover", (e) => { if ([...e.dataTransfer.items].some((i) => i.type.startsWith("image/"))) e.preventDefault(); });
@@ -1666,6 +1968,9 @@ function msgWhere(m, chat, tag) {
 function answerEl(m, isLast) {
   const body = cueMdCached(m.text, APP.deck.course);
   body.className = "msg-a";
+  // (its drawings as live, cleaned SVG at once, as a streamed answer has them: they take the window's ink at night,
+  // which an image can't)
+  inlineDrawings(body);
   const root = h("div", { class: "ans" }, body, answerTools(m, isLast));
   body.addEventListener("click", (e) => tapCues(e, root));
   return root;
@@ -1673,8 +1978,8 @@ function answerEl(m, isLast) {
 
 // Under an answer: Copy, ▶ Play, and what to do next (the last one).
 function answerTools(m, isLast) {
-  const out = [h("button", { class: "copy-one", type: "button", title: "Copy this answer", onclick: (e) => copyText(unmark(m.text), e.currentTarget) }, "Copy")];
-  const play = h("button", { class: "link quiet play", type: "button", title: "Read this answer aloud", onclick: (e) => playAnswer(m, e.currentTarget) }, "▶ Play");
+  const out = [h("button", { class: "key small copy-one", type: "button", title: "Copy this answer", onclick: (e) => copyText(unmark(m.text), e.currentTarget) }, "Copy")];
+  const play = h("button", { class: "key small play", type: "button", title: "Read this answer aloud", onclick: (e) => playAnswer(m, e.currentTarget) }, "▶ Play");
   play.msg = m;
   // Drawn again while it is read aloud: this one is its ■ Stop now.
   if (VOICE.playBtn && VOICE.playBtn.msg === m) { VOICE.playBtn = play; play.textContent = "■ Stop"; }
@@ -1685,15 +1990,15 @@ function answerTools(m, isLast) {
     const pr = APP.deck.chat.practice, lastTopic = (pr.topics || []).length && (pr.at || 0) + 1 >= pr.topics.length;
     if (!pr.finished)
       out.push(h("div", { class: "msg-foot" },
-        h("button", { class: "link", type: "button", title: "Move on (or type done)", onclick: () => tutorAsk("practice_reply", "done") }, lastTopic ? "Done › finish the deck" : "Done › next topic")));
+        h("button", { class: "key go", type: "button", title: "Move on (or type done)", onclick: () => tutorAsk("practice_reply", "done") }, lastTopic ? "Done › finish the deck" : "Done › next topic")));
   } else if (isLast && GRILL_MODES.includes(m.mode)) {
     out.push(h("div", { class: "msg-foot" },
-      h("button", { class: "link", type: "button", title: "Stop here: what held up and what's shaky", onclick: () => tutorAsk("grill_end") }, "End the grill: summary ›")));
+      h("button", { class: "key go", type: "button", title: "Stop here: what held up and what's shaky", onclick: () => tutorAsk("grill_end") }, "End the grill: summary ›")));
   } else if (isLast) {
     const deckWide = (m.mode || "").endsWith("_deck");
     const next = (m.mode || "").startsWith("example")
-      ? h("button", { class: "link", type: "button", onclick: () => startPracticeInPanel({ kind: "yourturn", example_md: m.text }) }, "Your turn: finish from here ›")
-      : h("button", { class: "link", type: "button", onclick: () => startPracticeInPanel({ kind: deckWide ? "deck" : "try" }) }, deckWide ? "Try one on this deck ›" : "Try one on this ›");
+      ? h("button", { class: "key go", type: "button", onclick: () => startPracticeInPanel({ kind: "yourturn", example_md: m.text }) }, "Your turn: finish from here ›")
+      : h("button", { class: "key go", type: "button", onclick: () => startPracticeInPanel({ kind: deckWide ? "deck" : "try" }) }, deckWide ? "Try one on this deck ›" : "Try one on this ›");
     out.push(h("div", { class: "msg-foot" }, next,
       m.mode !== "deeper" ? h("button", { class: "link quiet", type: "button", onclick: () => tutorAsk("deeper") }, "Go deeper") : null));
   }
@@ -1713,9 +2018,9 @@ const voiceOn = () => APP.view === "voice";
 function viewSwitch() {
   const mk = (v, label, title) => h("button", { type: "button", role: "radio", "aria-checked": String(APP.view === v), title,
     class: APP.view === v ? "on" : "", onclick: () => { if (APP.view !== v) { APP.view = v; store.set("view", v); stopSpeaking(); renderTutor(); } } }, label);
-  return h("div", { class: "scope-switch view-switch", role: "radiogroup", "aria-label": "Answers" },
+  return h("div", { class: "scope-switch selector view-switch", role: "radiogroup", "aria-label": "Answers" },
     mk("text", "Text", "Answers appear as they're written; ▶ Play reads one aloud"),
-    mk("voice", "Voice", "Answers are read aloud, appearing as they're spoken"));
+    mk("voice", [lampEl(APP.view === "voice"), "Voice"], "Answers are read aloud, appearing as they're spoken"));
 }
 
 // An answer as it is written. answerView(course, { paced }) returns { root, feed(chunk), end(text?), revealTo(i)
@@ -1827,7 +2132,11 @@ function answerView(course, { paced = false } = {}) {
     if (root.cue !== st || !root.isConnected) return;
     const lim = shownTo(), shown = acc.slice(0, lim);
     st.on = [];
-    for (const p of cueSplit(shown)) if (p.cues.length) { p.cues.forEach((id) => st.shown.add(id)); st.on = p.cues; }
+    let lastCued = null;
+    for (const p of cueSplit(shown)) if (p.cues.length) { p.cues.forEach((id) => st.shown.add(id)); st.on = p.cues; lastCued = p; }
+    // As text, once two whole sentences have passed without naming a part, the description is over: the window's lamp
+    // comes on and every part shows in its true colour. (Read aloud, the beam holds until the reading ends.)
+    if (!paced && lastCued && sentences(lastCued.text).slice(1).filter((s) => s.trim() && /([.!?]["')\]]*\s+|\n+)$/.test(s)).length >= 2) st.on = [];
     // A drawing whose first two sentences after it name none of its parts was drawn without cues: it shows whole.
     for (const fg of figs) {
       if (fg.decided || fg.end > lim || $$(".mermaid-box", fg.el).some((m) => !$("svg, pre", m))) continue;   // (still drawing)
@@ -2071,25 +2380,10 @@ function svgStream() {
 // Pen: a part is stroked on (stroke-dashoffset from its length, --len, to 0) as it comes into view; fills fade in,
 // and so do text and dashed lines (which keep their dashes). Elements still hidden by a cue wait: { did: any drawn
 // now, left: how many still wait }. k staggers the parts that go up together.
-const PENNED = new WeakSet();
+// Yellow Room: instead of a pen, the beam writes each part top to bottom as it goes up (world.js, YR.beam): 160 ms, linear,
+// once per part; a part waiting hidden for its sentence is written when it appears; none of it under reduced motion.
 function penOn(node, k = 0) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return { did: false, left: 0 };
-  let did = false, left = 0;
-  for (const el of [node, ...node.querySelectorAll("*")]) {
-    if (PENNED.has(el) || el.closest("defs")) continue;
-    if (el.closest(".cue-hide")) { left++; continue; }
-    PENNED.add(el);
-    did = true;
-    el.style.animationDelay = `${Math.min(k, 8) * 0.15}s`;
-    if (el.localName === "text" || el.hasAttribute("stroke-dasharray")) el.classList.add("pen-fade");
-    else if (el instanceof SVGGeometryElement) {
-      let len = 0;
-      try { len = +el.getAttribute("pathLength") || el.getTotalLength(); } catch { /* not laid out */ }
-      if (len > 0) { el.style.setProperty("--len", len); el.classList.add("pen"); }
-    }
-  }
-  if (did) node.addEventListener("animationend", (e) => e.target.classList.remove("pen", "pen-fade"));
-  return { did, left };
+  return YR.beam(node, k);
 }
 
 // An answer's text (md: from a line start, at offset `at` of the answer's raw text), rendered exactly as renderMd
@@ -2282,10 +2576,12 @@ function inlineMd(t, courseId) {
 
 // ---- copy and print a chat
 
+// A small paper tag rising above the bottom, with a lamp: amber for information, red for a failure.
+const FAILURE = /blocked|couldn't|can't|failed|isn't available|isn't responding|no command|isn't an image|went wrong|not available|too long/i;
 function toast(msg) {
-  const t = h("div", { class: "toast", role: "status" }, msg);
+  const t = h("div", { class: "toast" + (FAILURE.test(String(msg)) ? " fail" : ""), role: "status" }, msg);
   document.body.append(t);
-  setTimeout(() => t.remove(), 1800);
+  setTimeout(() => t.remove(), 2400);
 }
 
 // navigator.clipboard needs a secure page; over the Wi-Fi address (http) the old copy command is the fallback.
@@ -2331,7 +2627,10 @@ function copyChat(chat, deck) {
 function printChat(chat, deck) {
   if (!chat || !(chat.messages || []).length) return toast("Nothing to print yet");
   const courseId = chat.course || (deck && deck.course);
+  const code = chat.code || (deck && deck.code) || "";
   const root = h("article", { id: "print-root" },
+    h("div", { class: "print-head" }, h("span", {}, ["Tutr", code, deck && deck.tag].filter(Boolean).join(" · ")),
+      h("span", {}, new Date().toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }))),
     h("h1", {}, chat.title || "Tutor chat"), h("p", { class: "print-meta" }, chatMeta(chat, deck)));
   for (const m of chat.messages) {
     if (m.role === "q") root.append(h("p", { class: "print-q" }, h("b", {}, "You"), m.slide ? ` (${[msgDeck(m, chat), `slide ${m.slide}`].filter(Boolean).join(" ")})` : "", ": ", m.text));
@@ -2362,6 +2661,7 @@ async function tutorAsk(mode, question = "", { spoken = false, drill = null } = 
     const d0 = APP.deck;
     if (d0.chat) d0.chats = [{ id: d0.chat.id, title: d0.chat.title, updated: d0.chat.updated }, ...(d0.chats || [])].slice(0, 5);
     d0.chat = null;
+    chatSwitched(d0.course);
     if ($("#thread")) drawThread();
   }
   if (APP.tutor !== "open" || !$("#thread")) { APP.tutor = "open"; renderTutor(); }
@@ -2412,7 +2712,7 @@ async function tutorAsk(mode, question = "", { spoken = false, drill = null } = 
   };
   // The thread was drawn again (scope switch, Read, the panel reopened…): the question and its answer so far go
   // back at its end (the same element, so its voice and glow carry on).
-  const me = { d,
+  const me = { d, gen: chatGen(d.course),
     place: (into) => {
       th = into;
       th.append(q, ans.root, wait);
@@ -2423,7 +2723,7 @@ async function tutorAsk(mode, question = "", { spoken = false, drill = null } = 
   // is further on is shown (on a Cloudflare quick tunnel the stream only arrives at the end; the channel is live).
   const grow = (full) => {
     if (over || full.length <= acc.length) return;
-    if (!acc) { wait.before(ans.root); wait.textContent = "Writing…"; }
+    if (!acc) { wait.before(ans.root); wait.textContent = "Writing…"; wait.classList.add("still"); }   // (the scan line stops with the first text)
     acc = full;
     if (!queued) { queued = true; setTimeout(() => requestAnimationFrame(paint), Math.max(50, cost * 4)); }
   };
@@ -2443,6 +2743,12 @@ async function tutorAsk(mode, question = "", { spoken = false, drill = null } = 
     over = true;
     MY_TURNS.set(turn, () => {});          // (its end comes on the channel too: nothing to do, it's drawn)
     TURNS.delete(me);
+    // Asked before a switch to another chat (New chat meanwhile): saved in its own chat, which isn't the one on screen.
+    if (staleTurn(me.gen, d.course, r.chat)) {
+      scrollOn(null);
+      q.remove(); ans.root.remove(); wait.remove();
+      return;
+    }
     ans.msg = r.message;
     // The voice goes on to the end of the saved text; if that isn't what streamed, the pacing is off: all shows.
     if (sp) { if (r.message.text.startsWith(acc.slice(0, fed))) sp.feed(r.message.text.slice(fed)); else ans.showAll(); sp.end(); }
@@ -2486,8 +2792,17 @@ async function tutorAsk(mode, question = "", { spoken = false, drill = null } = 
     ans.root.remove();
     const err = h("p", { class: "err" }, e.message);
     if (wait.isConnected) wait.replaceWith(err);
+    // A typed question that failed goes back in the Ask box (if it's still empty), so it can be sent again; the box's
+    // input event saves it as the draft for the other devices too.
+    const ta = $("#ask-input");
+    if (ta && !ta.readOnly && !ta.value.trim() && question && TYPED_MODES.includes(mode)) {
+      ta.value = question;
+      DICT.spoken = spoken;
+      ta.dispatchEvent(new Event("input"));
+    }
   }
 }
+const TYPED_MODES = ["ask", "grill_reply", "drill_reply", "practice_reply", "voice"];
 
 // ------------------------------------------------------------ voice
 // Answers read aloud a sentence at a time (Kokoro, local, on the hub): every answer in Voice, any answer on ▶ Play.
@@ -2518,7 +2833,7 @@ function voiceRow() {
   speed.value = store.get("voiceSpeed", 1);
   return h("div", { class: "voice-row", id: "voice-row", hidden: true },
     h("span", { class: "voice-state", id: "voice-state", role: "status" }),
-    h("button", { class: "link quiet", id: "voice-stop", type: "button", onclick: () => stopSpeaking() }, "■ Stop"), voice, speed);
+    h("button", { class: "key small", id: "voice-stop", type: "button", onclick: () => stopSpeaking() }, "■ Stop"), voice, speed);
 }
 
 function voiceSet(state) {
@@ -2527,6 +2842,8 @@ function voiceSet(state) {
   const row = $("#voice-row");
   if (!row) return;
   row.hidden = state === "idle";
+  row.classList.toggle("speaking", state === "speaking");     // (its pilot lamp: lit while a voice plays)
+  row.classList.toggle("blocked", state === "blocked");
   $("#voice-state").textContent = VOICE_LINE[state] || "";
   $("#voice-stop").hidden = !talking();
 }
@@ -2672,10 +2989,13 @@ function applyCues(root) {
   const on = new Set(st ? st.on.filter((id) => parts.has(id)) : []);
   const shows = (id) => !st || !st.build || st.shown.has(id) || (st.named && !st.named.has(id));
   if (st && st.named) for (const id of parts.keys()) if (shows(id)) st.shown.add(id);
+  // A part once under the beam keeps a spill of its colour (.cue-seen) while the description goes on.
+  if (st && on.size) { st.seen = st.seen || new Set(); on.forEach((id) => st.seen.add(id)); }
   for (const [id, els] of parts) for (const el of els) {
     el.classList.add("cue-part");
     el.classList.toggle("cue-hide", !shows(id));
     el.classList.toggle("cue-on", on.has(id));
+    el.classList.toggle("cue-seen", !!(st && st.seen && st.seen.has(id)));
   }
   for (const e of edges) for (const el of e.els) {
     el.classList.toggle("cue-hide", !(shows(e.from) && shows(e.to)));
@@ -2686,6 +3006,11 @@ function applyCues(root) {
     for (let up = el.parentElement; up && up !== root; up = up.parentElement) up.classList.remove("cue-hide");
   }
   root.classList.toggle("cueing", on.size > 0);
+  // The drawing's window is unlit while it is described (.cueing, CSS); hairline brackets close round the lit parts.
+  // They are measured again only when what is lit changes. (No class goes on the drawing's .diagram: keepDrawings
+  // matches drawings by class.)
+  const key = on.size ? [...on].sort().join(" ") : "";
+  if (root.__bk !== key || (key && !root.querySelector("g.cue-brackets"))) { root.__bk = key; YR.bracketCues(root); }
 }
 
 // One answer's drawing is lit at a time (one still building keeps its state).
@@ -2730,14 +3055,17 @@ const DICT_WAIT_MS = 8000;                          // a start or a chunk not an
 const dictPreview = () => !!store.get("dictPreview", false);
 
 function dictateButton(ta) {
-  const b = h("button", { class: "btn ghost dictate", id: "dict-mic", type: "button", onclick: dictTap });
+  const b = h("button", { class: "icon-btn dictate", id: "dict-mic", type: "button", onclick: dictTap });
   dictShow(b, ta);                                  // the new box isn't in the page yet (re-render mid-dictation)
   return b;
 }
 function dictShow(b = $("#dict-mic"), ta = $("#ask-input")) {
   if (!b) return;
   const st = DICT.state;
-  b.textContent = st === "listening" ? "■" : st === "hearing" ? "…" : "🎙";
+  // Idle: the mic. Listening: a red tally lamp on a dark key. Writing: "…". (The key's own text stays 🎙 / ■ / …)
+  const glyph = st === "listening" ? "■" : st === "hearing" ? "…" : "🎙";
+  b.replaceChildren(st === "idle" ? ico("mic") : st === "listening" ? h("span", { class: "tally", "aria-hidden": "true" }) : null,
+    h("span", { class: st === "hearing" ? "glyph" : "glyph vh" }, glyph));
   b.title = DICT_TITLE[st];
   b.setAttribute("aria-label", "Dictate");
   b.setAttribute("aria-pressed", String(st === "listening"));
@@ -3420,9 +3748,20 @@ async function openDrillSetup(viewing = true) {      // viewing: a practice pape
     placeholder: "Optional: e.g. calculations only, harder questions — or paste the test's study guide" });
   focus.value = st.default.focus || "";
   const err = h("p", { class: "err", hidden: true });
-  const dlg = h("dialog", { class: "dlg drill-dlg" },
+  // The range on a wafer (desktop): the ticked decks inside a bracket, updated as the boxes change.
+  const course = APP.courses[d.course];
+  const rangeWafer = h("div", { class: "drill-wafer", "aria-hidden": "true" });
+  const drawRange = () => {
+    if (!course) return;
+    const ticked = new Set(deckBoxes.filter((i) => i.checked).map((i) => i.value));
+    const dies = courseDies(course).map((x) => ({ ...x, quiz: ticked.has(x.tag), due: 0 }));
+    rangeWafer.replaceChildren(YR.chuck(dies, { size: 200, course: d.course, bracket: "Drill", link: false, subs: false, bare: true }),
+      h("span", { class: "cap" }, `${ticked.size} deck${ticked.size === 1 ? "" : "s"} in range`));
+  };
+  const dlg = h("dialog", { class: "dlg drill-dlg", onchange: drawRange, onclick: (e) => { if (e.target.closest(".drill-quick button")) drawRange(); } },
     h("div", { class: "dlg-head" }, h("h2", {}, "Exam drill"),
-      h("form", { method: "dialog" }, h("button", { class: "icon-btn", "aria-label": "Close" }, "×"))),
+      h("form", { method: "dialog" }, h("button", { class: "icon-btn x-close", "aria-label": "Close" }))),
+    h("div", { class: "dlg-body" }, rangeWafer,
     h("p", { class: "muted small" }, "Questions like the real paper, one at a time, from the decks you pick. Work on paper, then send what you got (typed, spoken or a photo). Hints when you ask; the answer only when you ask for it, then the written solution, a shortcut and the method for variants."),
     h("h3", {}, "Decks in range"),
     h("div", { class: "drill-quick" }, upto,
@@ -3438,14 +3777,15 @@ async function openDrillSetup(viewing = true) {      // viewing: a practice pape
         h("p", { class: "muted small" }, "None ticked: the format of the course's assessments."))
       : h("p", { class: "muted small" }, "No practice papers in this course yet: the drill follows the assessment format in the course notes."),
     h("h3", {}, "Focus"), focus, err,
-    h("div", { class: "drill-go" }, h("button", { class: "btn", type: "button", onclick: () => {
+    h("div", { class: "drill-go" }, h("button", { class: "btn go", type: "button", onclick: () => {
       const decks = deckBoxes.filter((i) => i.checked).map((i) => i.value);
       if (!decks.length) { err.hidden = false; err.textContent = "Pick at least one deck."; return; }
       dlg.close();
       tutorAsk("drill", "", { drill: { decks, papers: paperBoxes.filter((i) => i.checked).map((i) => i.value), focus: focus.value.trim() } });
-    } }, "Start the drill")));
+    } }, "Start the drill"))));
   dlg.addEventListener("close", () => dlg.remove());
   document.body.append(dlg);
+  drawRange();
   dlg.showModal();
 }
 
@@ -3476,9 +3816,9 @@ function topicPracticeStatus(pr) {
 // (A photo of the page is attached with 📷 in the Ask box, like any question's.)
 function drillFoot() {
   return h("div", { class: "msg-foot drill-foot" },
-    h("button", { class: "link", type: "button", title: "The next hint, never the answer (/hint)", onclick: () => tutorAsk("drill_hint") }, "Hint"),
-    h("button", { class: "link", type: "button", title: "The written solution for full marks, a shortcut and the method for variants (/answer)", onclick: () => tutorAsk("drill_reveal") }, "Show the answer"),
-    h("button", { class: "link quiet", type: "button", title: "Move on; it comes back later in the drill (/skip)", onclick: () => tutorAsk("drill_skip") }, "Skip"),
+    h("button", { class: "key go small", type: "button", title: "The next hint, never the answer (/hint)", onclick: () => tutorAsk("drill_hint") }, "Hint"),
+    h("button", { class: "key small", type: "button", title: "The written solution for full marks, a shortcut and the method for variants (/answer)", onclick: () => tutorAsk("drill_reveal") }, "Show the answer"),
+    h("button", { class: "key small", type: "button", title: "Move on; it comes back later in the drill (/skip)", onclick: () => tutorAsk("drill_skip") }, "Skip"),
     h("button", { class: "link quiet", type: "button", title: "Stop: marks per topic, what held up, what's shaky (/enddrill)", onclick: () => tutorAsk("drill_end") }, "End the drill ›"));
 }
 
@@ -3518,12 +3858,16 @@ function startPracticeInPanel(p) {
   const sm = $("#stage-main");
   const n = Math.min(APP.n, d.slides);
   sm.classList.remove("portrait", "zoomed");
-  sm.replaceChildren(h("img", { class: "thumb", src: slideUrl(n), alt: `Slide ${n}`, onclick: () => closePractice() }),
-    h("span", { class: "muted small" }, `${d.tag} s${n}`),
+  // The stage keeps a small framed copy of the slide being practised, its marks at the corners.
+  const thumb = h("div", { class: "thumb-ret" }, h("img", { class: "thumb", src: slideUrl(n), alt: `Slide ${n}`, onclick: () => closePractice() }));
+  thumb.insertAdjacentHTML("afterbegin", YR.marks());
+  sm.replaceChildren(thumb,
+    h("span", { class: "thumb-cap" }, `${d.tag} s${n}`),
     h("button", { class: "link", type: "button", onclick: () => closePractice() }, "‹ Back to slide"));
   const t = $("#tutor");
   const head = h("div", { class: "panel-head" }, h("h2", {}, p.kind === "mixed" ? "Mixed problem" : "Practise"),
-    h("button", { class: "icon-btn", type: "button", "aria-label": "Back to the slide", onclick: () => closePractice() }, "×"));
+    h("span", { class: "head-gap" }),
+    h("button", { class: "icon-btn", type: "button", "aria-label": "Back to the slide", onclick: () => closePractice() }, ico("close")));
   const area = h("div", { class: "practice" });
   t.replaceChildren(h("div", { class: "panel" }, head, area));
   const req = { course: d.course, kind: p.kind, tag: d.tag, n, example_md: p.example_md || "",
@@ -3575,7 +3919,7 @@ async function runPractice(area, req, nextFor, opts = {}) {
   const hints = h("div", {});
   let hintsUsed = 0;
   const hintBtn = h("button", { class: "link quiet", type: "button" }, "Hint");
-  const check = h("button", { class: "btn", type: "button" }, "Check");
+  const check = h("button", { class: "btn go", type: "button" }, "Check");
   const result = h("div", {});
   const setPhotos = (k) => { photoCount.textContent = k ? `${k} photo${k === 1 ? "" : "s"} added` : ""; };
   hintBtn.onclick = async () => {
@@ -3597,13 +3941,15 @@ async function runPractice(area, req, nextFor, opts = {}) {
     ? h("button", { class: "link", type: "button", onclick: () => sendFromPhone(prob, setPhotos) }, "Send from phone") : null;
   check.onclick = async () => {
     check.disabled = true;
-    const markEl = h("p", { class: "waiting" }, "Marking your work…");
+    // Marking: the probe pads come down on the work and light one after another.
+    const markTxt = h("span", {}, "Marking your work…");
+    const markEl = h("p", { class: "waiting probe" }, h("span", { class: "pads", "aria-hidden": "true" }, ...Array.from({ length: 8 }, () => h("i"))), markTxt);
     result.replaceChildren(markEl);
     try {
       const s = APP.session;
       const r = await apiStream("/api/practice/check", { id: prob.id, answer: answer.value, model: APP.model,
         slides_only: slidesOnly(req.course), prefetch: ["try", "deck", "mixed"].includes(req.kind) && !req.focus, topics: req.topics },
-        { status: (t) => { markEl.textContent = t === "Writing it up" ? "Writing your feedback…" : `${t}…`; } });
+        { status: (t) => { markTxt.textContent = t === "Writing it up" ? "Writing your feedback…" : `${t}…`; } });
       if (s && r.saved && r.review_id) { s.lastMistake = r.review_id; saveSession(); }
       result.replaceChildren(resultEl(r, prob, req, nextFor, opts));
       check.hidden = true; hintBtn.hidden = true;
@@ -3620,7 +3966,7 @@ async function runPractice(area, req, nextFor, opts = {}) {
     h("div", { class: "problem" }, renderMd(prob.problem_md, req.course)),
     answer,
     h("div", { class: "photo-row" },
-      h("button", { class: "link", type: "button", onclick: () => pickPhoto(prob, setPhotos) }, "📷 Add photo"),
+      h("button", { class: "link", type: "button", onclick: () => pickPhoto(prob, setPhotos) }, ico("camera"), h("span", { class: "vh" }, "📷 "), "Add photo"),
       phoneLink, photoCount),
     hints,
     h("div", { class: "check-row" }, hintBtn, check),
@@ -3633,18 +3979,23 @@ function resultEl(r, prob, req, nextFor, opts) {
   if (r.unreadable) {
     box.append(h("p", { class: "verdict" }, r.verdict || "I couldn't read that photo."),
       h("p", { class: "muted" }, "Try a clearer photo (flat, good light), or type the key steps."));
-    const again = h("button", { class: "btn", type: "button", onclick: () => { box.remove(); $$(".check-row .btn").forEach((b) => { b.hidden = false; b.disabled = false; }); } }, "Check again");
+    const again = h("button", { class: "btn go", type: "button", onclick: () => { box.remove(); $$(".check-row .btn").forEach((b) => { b.hidden = false; b.disabled = false; }); } }, "Check again");
     box.append(again);
     return box;
   }
-  box.append(h("p", { class: "verdict" }, r.correct ? h("span", { class: "ok" }, "✓ ") : null, ...inlineMd(r.verdict, req.course)));
+  // Right: the result is under white light, ✓ in true green. Wrong: an ink mark drops onto the verdict.
+  if (r.correct) box.classList.add("pass");
+  const ink = !r.correct ? h("span", { class: "inkdot", "aria-hidden": "true" }) : null;
+  box.append(h("p", { class: "verdict" }, r.correct ? h("span", { class: "ok" }, "✓ ") : ink, h("span", {}, ...inlineMd(r.verdict, req.course))));
+  if (ink && !stillMotion()) ink.animate([{ transform: "translateY(-10px) scale(.4)", opacity: 0 }, { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.67 },
+    { transform: "scale(1.12)", opacity: 1, offset: 0.83 }, { transform: "scale(1)", opacity: 1 }], { duration: 240, easing: "cubic-bezier(.4,0,1,1)" });
   if (r.mistake) box.append(h("span", { class: "chip mistake" }, r.mistake));
   if (r.feedback_md) box.append(h("div", { class: "msg-a", style: "margin-top:8px" }, renderMd(r.feedback_md, req.course)));
   if (r.saved) box.append(h("p", { class: "saved" }, prob.review_id ? "It'll come back tomorrow." : r.hinted && r.correct ? "Solved with a hint · saved to review · back tomorrow" : "Saved to review · back tomorrow"));
   if (r.solution_md) box.append(h("details", {}, h("summary", {}, "See the full solution"), h("div", { class: "msg-a" }, renderMd(r.solution_md, req.course))));
   if (opts.afterResult) opts.afterResult(box, r);
   const nx = nextFor(r);
-  if (nx) box.append(h("div", { class: "next-row" }, h("button", { class: "btn", type: "button", onclick: nx.run }, nx.label),
+  if (nx) box.append(h("div", { class: "next-row" }, h("button", { class: "btn go", type: "button", onclick: nx.run }, nx.label),
     nx.alt ? h("button", { class: "link quiet", type: "button", onclick: nx.alt.run }, nx.alt.label) : null));
   return box;
 }
@@ -3696,6 +4047,7 @@ function sendFromPhone(prob, setPhotos) {
     : "Scan this with your phone's camera, take a photo of your working, and it appears here.";
   $("#qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   $("#qr-url").textContent = "";
+  $("#qr-wait").hidden = false;
   const dlg = $("#qr-dlg");
   dlg.showModal();
   if (prob.ask) {
@@ -3724,8 +4076,8 @@ async function showUpload(pid) {
       : await api(`/api/practice?id=${encodeURIComponent(pid)}`);
   }
   catch (e) { main.replaceChildren(h("div", { class: "upload-page" }, h("p", { class: "err" }, e.message))); return; }
-  const status = h("p", { class: "muted" }, prob.photos ? `${prob.photos} photo${prob.photos === 1 ? "" : "s"} sent so far.` : "");
-  const btn = h("button", { class: "btn big", type: "button" }, "Take a photo of your working");
+  const status = h("p", { class: "status", role: "status" }, prob.photos ? `${prob.photos} photo${prob.photos === 1 ? "" : "s"} sent so far.` : "No photos sent yet.");
+  const btn = h("button", { class: "btn go big", type: "button" }, ico("camera"), "Take a photo of your working");
   btn.onclick = () => photoPicker(true, async ([f]) => {
     status.textContent = "Sending…";
     try {
@@ -3733,11 +4085,13 @@ async function showUpload(pid) {
       const r = ask ? await api("/api/draft/photo", { course: ask, client: DRAFT.client, data }) : await api("/api/practice/photo", { id: pid, data });
       const k = ask ? r.photos.length : r.photos;
       status.textContent = `Sent ✓ (${k} photo${k === 1 ? "" : "s"}${ask ? " in the Ask box" : ""}). Check your laptop, or add another.`;
-      btn.textContent = "Add another photo";
+      btn.replaceChildren(ico("camera"), "Add another photo");
     } catch (e) { status.textContent = e.message; }
   });
+  // The handheld: the problem, a viewfinder plate, one amber key.
   main.replaceChildren(h("div", { class: "upload-page" }, h("p", { class: "from" }, prob.slides || ""),
-    h("div", { class: "problem msg-a" }, renderMd(prob.problem_md)), btn, status));
+    h("div", { class: "problem msg-a" }, renderMd(prob.problem_md)),
+    h("div", { class: "viewfinder", "aria-hidden": "true" }, "Your page goes here: flat, in good light"), btn, status));
 }
 
 // Chats from the earlier Ask panel (before decks) open as a read-only page.
@@ -3746,8 +4100,8 @@ async function showOldChat(id, token) {
   if (token !== routeToken) return;
   setCrumbs({ label: "Home", href: "#" }, { label: "Earlier chat" });
   const art = h("article", { class: "prose" }, h("h1", {}, c.title),
-    h("p", {}, h("button", { class: "link", type: "button", onclick: () => copyChat(c) }, "Copy chat"), " ",
-      h("button", { class: "link", type: "button", onclick: () => printChat(c) }, "Save as PDF")));
+    h("p", { class: "chat-actions" }, h("button", { class: "key small", type: "button", onclick: () => copyChat(c) }, "Copy chat"), " ",
+      h("button", { class: "key small", type: "button", onclick: () => printChat(c) }, "Save as PDF")));
   for (const m of c.messages || []) {
     if (m.role === "q") art.append(h("p", { class: "msg-q" }, m.text));
     else { const b = renderMd(m.text, c.course); b.className = "msg-a"; art.append(b); }
@@ -3763,33 +4117,95 @@ async function showReview(courseId, token) {
   const items = await api(`/api/reviews?course=${encodeURIComponent(courseId)}`);
   if (token !== routeToken) return;
   const main = $("#main");
-  const page = h("div", { class: "review" });
+  const page = h("div", { class: "review" + (items.length ? "" : " solo") });
   main.replaceChildren(page);
-  let i = 0;
+  let i = 0, cur = null;
   const total = items.length;
+  // Left: the course's wafer, today's due decks inked, the deck under re-test bracketed. Right: the queue, then the card.
+  const left = {};                     // reviews still due by deck (a clean answer lifts one)
+  for (const it of items) if (it.deck) left[it.deck] = (left[it.deck] || 0) + 1;
+  const outcome = new Map();           // item id -> "cleared" | "back" (this page's lifetime only)
+  const rmap = h("div", { class: "rmap" });
+  const rbody = h("div", { class: "rbody" });
+  const size = isPhone() ? Math.min(340, (main.clientWidth || innerWidth) - 32 - 46) : 340;
+  const drawMap = () => {
+    const dies = courseDies(APP.courses[courseId] || c, left).map((d) => ({ ...d, quiz: false, lit: !!cur && d.tag === cur.deck }));
+    const chuck = YR.chuck(dies, { size, course: courseId, link: false, bare: true });
+    const old = $(".chuck", rmap);
+    if (old) old.replaceWith(chuck); else rmap.prepend(chuck);
+    return chuck;
+  };
+  const queue = h("div", { class: "queue" });
+  const drawQueue = () => queue.replaceChildren(...items.map((it) => {
+    const o = outcome.get(it.id);
+    return h("div", { class: "item" + (it === cur && !o ? " cur" : "") },
+      o === "cleared" ? h("span", { class: "ok", "aria-hidden": "true" }, "✓") : o === "back" ? h("span", { class: "ring", "aria-hidden": "true" }) : h("span", { class: "inkdot", "aria-hidden": "true" }),
+      h("span", {}, it.deck ? h("b", {}, it.deck) : null, it.deck ? " " : null, it.concept || ""));
+  }));
+  // A clean re-test: the ink lifts off its die and the pass mark is scribed (the deck is solved now: REV-014).
+  const repair = async (tag) => {
+    const die = $(`.rmap .wafer-svg [data-tag="${CSS.escape(tag)}"]`);
+    const inks = die ? $$(".ink", die) : [];
+    const lift = inks.length && !stillMotion()
+      ? inks[inks.length - 1].animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-4px) scale(.6)", opacity: 0 }],
+        { duration: 160, easing: "cubic-bezier(.3,0,0,1)", fill: "forwards" }).finished.catch(() => {}) : null;
+    left[tag] = Math.max(0, (left[tag] || 1) - 1);
+    await Promise.all([lift, loadCourse(courseId, true).catch(() => null)]);
+    if (!rmap.isConnected) return;
+    const chuck = drawMap();
+    const pass = $(`.wafer-svg [data-tag="${CSS.escape(tag)}"] .pass path`, chuck);
+    if (pass && !stillMotion()) {
+      const len = 22;
+      pass.animate([{ strokeDasharray: `${len}`, strokeDashoffset: `${len}` }, { strokeDasharray: `${len}`, strokeDashoffset: "0" }],
+        { duration: 200, easing: "cubic-bezier(.3,0,0,1)" });
+    }
+  };
   const finish = () => {
     const s = APP.session;
     const res = c.resume;
-    page.replaceChildren(h("div", { class: "done-card" }, h("h1", {}, total ? "Reviews done" : "Nothing due"),
+    cur = null;
+    if (total) { drawMap(); drawQueue(); }
+    rbody.replaceChildren(h("div", { class: "done-card" }, h("h1", {}, total ? "Reviews done" : "Nothing due"),
       h("p", {}, total ? `${total} item${total === 1 ? "" : "s"} reviewed.` : "Nothing to review today."),
+      total ? h("div", { class: "tags", "aria-hidden": "true" }, ...items.map((it) => h("span", { class: "chip" },
+        outcome.get(it.id) === "cleared" ? h("span", { class: "ok" }, "✓") : h("span", { class: "ring" }), it.deck || it.concept || "Review"))) : null,
       s && s.course === courseId
-        ? h("button", { class: "btn", type: "button", onclick: () => { setSessionStep(1); go({ c: courseId, d: res.deck, s: res.slide }); } }, "Continue: new slides")
-        : res ? h("a", { class: "btn", href: `#c=${encodeURIComponent(courseId)}&d=${encodeURIComponent(res.deck)}&s=${res.slide}` }, `Back to ${res.deck} · slide ${res.slide}`) : null));
+        ? h("button", { class: "btn go", type: "button", onclick: () => { setSessionStep(1); go({ c: courseId, d: res.deck, s: res.slide }); } }, "Continue: new slides")
+        : res ? h("a", { class: "btn go", href: `#c=${encodeURIComponent(courseId)}&d=${encodeURIComponent(res.deck)}&s=${res.slide}` }, `Back to ${res.deck} · slide ${res.slide}`) : null));
   };
   const next = () => {
     if (i >= items.length) return finish();
-    const it = items[i];
-    const area = h("div", { class: "practice" });
-    page.replaceChildren(h("p", { class: "count" }, `${i + 1} of ${total}`), area);
+    const it = cur = items[i];
+    const area = h("div", { class: "practice card" });
+    rbody.replaceChildren(h("p", { class: "count" }, `${i + 1} of ${total}`), queue, area);
+    drawQueue();
+    drawMap();
     i += 1;
     runPractice(area, { course: courseId, kind: "review", review_id: it.id }, () =>
       ({ label: i < items.length ? "Next review" : "Finish", run: next }), {
       waitText: "Writing a fresh variation…",
-      afterResult: (box) => {
+      afterResult: (box, r) => {
         if (it.note) box.append(h("p", { class: "hint-box" }, h("b", {}, "Your note from last time"), it.note));
+        const clean = !!r.correct && !r.saved;
+        outcome.set(it.id, clean ? "cleared" : "back");
+        drawQueue();
+        if (clean) {
+          box.append(h("p", { class: "repair" }, YR.ico("check"), it.deck ? `The mark is lifted from ${it.deck}: cleared for today.` : "Cleared for today."));
+          if (it.deck) repair(it.deck);
+        }
       },
     });
   };
+  if (total) {
+    rmap.append(h("div", { class: "legend", "aria-hidden": "true" },
+      h("span", {}, h("span", { class: "inkdot" }), "A review due today. A clean answer lifts the mark and solves its deck."),
+      h("span", {}, h("span", { class: "ring" }), "Answered today, not cleanly: it comes back tomorrow.")));
+    page.append(rmap);
+    drawMap();
+    // (each die's colour: the share of its slides seen)
+    waferData(c, token).then((got) => { if (got && rmap.isConnected) drawMap(); });
+  }
+  page.append(rbody);
   next();
 }
 
@@ -3834,10 +4250,11 @@ function renderSessionBar() {
   bar.hidden = !on;
   document.body.classList.toggle("session-on", on);
   if (!on) return;
+  // The route of five stations, joined by a rail: done ones carry a lit amber lamp, the current one stands in white light.
   bar.replaceChildren(...STEPS.map(([, label], i) => h("button", {
     type: "button", class: i < s.step ? "done" : i === s.step ? "current" : "", "aria-current": i === s.step ? "step" : null,
     "aria-label": `Session step ${i + 1}: ${label}`, onclick: () => runStep(i),
-  }, h("span", { class: "seg" }), h("span", { class: "lbl" }, label))));
+  }, lampEl(i < s.step, "seg"), h("span", { class: "lbl" }, label))));
 }
 
 function showNoteStep() {
@@ -3846,6 +4263,12 @@ function showNoteStep() {
   const main = $("#main");
   if (!s) return go({});
   const input = h("input", { type: "text", placeholder: "The clue I missed was…", "aria-label": "The clue I missed was", maxlength: "300" });
+  // The route so far: four stations lit (five once it's done), each with what was done there.
+  const c = APP.courses[s.course];
+  const what = { review: c && c.reviews.count ? `${c.reviews.count} re-tested` : "nothing due", new: c && c.resume ? `${c.resume.deck} read` : "read",
+    practise: `${s.practised || 0} problem${s.practised === 1 ? "" : "s"}`, mix: "1 problem", note: "a line" };
+  const route = (n) => h("ol", { class: "route", "aria-hidden": "true" }, ...STEPS.slice(0, n).map(([key, label]) =>
+    h("li", {}, lampEl(true), h("span", {}, label, h("span", { class: "what" }, ` · ${what[key]}`)))));
   const finish = async () => {
     const note = input.value.trim();
     if (note && s.lastMistake) {
@@ -3853,13 +4276,14 @@ function showNoteStep() {
     }
     APP.session = null; saveSession(); renderSessionBar();
     main.replaceChildren(h("div", { class: "page" }, h("div", { class: "done-card" }, h("h1", {}, "Session done"),
-      h("p", {}, note ? "Your note will show up next time this comes back." : "Nice work."), h("a", { class: "btn", href: "#" }, "Home"))));
+      h("p", {}, note ? "Your note will show up next time this comes back." : "Nice work."), h("a", { class: "btn go", href: "#" }, "Home"), route(5))));
   };
-  main.replaceChildren(h("div", { class: "page" },
+  main.replaceChildren(h("div", { class: "page notestep" },
     h("h1", { class: "page-title" }, "One line to remember"),
     h("p", { class: "page-sub" }, s.lastMistake ? "Shown next time this comes back." : "Nothing was missed today; a line still helps."),
-    h("form", { class: "clue", onsubmit: (e) => { e.preventDefault(); finish(); } }, input, h("button", { class: "btn", type: "submit" }, "Finish")),
-    h("button", { class: "link quiet", type: "button", onclick: () => { input.value = ""; finish(); } }, "Skip")));
+    h("form", { class: "clue", onsubmit: (e) => { e.preventDefault(); finish(); } }, input, h("button", { class: "btn go", type: "submit" }, "Finish")),
+    h("button", { class: "link quiet", type: "button", onclick: () => { input.value = ""; finish(); } }, "Skip"),
+    route(4)));
   input.focus();
 }
 
@@ -3879,7 +4303,9 @@ function openMenu() {
   $("#slides-only-row").hidden = !c;
   if (c) { $("#slides-only").checked = slidesOnly(cid); $("#slides-only-course").textContent = c.code; }
   $("#dict-preview").checked = dictPreview();
+  $("#theme-name").textContent = themeName();
   api("/api/usage").then((u) => { $("#usage-sum").textContent = usageSum(u.this); }).catch(() => {});
+  m.style.top = `${Math.round($("#menu-btn").getBoundingClientRect().bottom + 2)}px`;
   m.hidden = false;
   $("#menu-btn").setAttribute("aria-expanded", "true");
 }
@@ -3894,34 +4320,99 @@ $("#menu").addEventListener("click", (e) => {
   if (act === "history") { closeMenu(); showHistory(); }
   if (act === "phone") { closeMenu(); showPhoneQr(); }
   if (act === "usage") { closeMenu(); showUsage(); }
+  if (act === "theme") { closeMenu(); showThemes(); }
 });
 
+// ---------- theme (the ⋯ menu): the same room in other lights (theme.js). A choice applies at once and is kept in
+// this browser; the dialog stays open so the lights can be compared.
+
+function themeName() { return (TutrTheme.THEMES.find((t) => t.id === TutrTheme.get()) || TutrTheme.THEMES[0]).name; }
+
+// A small piece of the room in a theme's own palette (the swatch carries data-theme, so style.css gives it that
+// theme's tokens): the bay, a lit slide on its bed, two lines of ink, a lamp and the amber key. Auto shows Day and
+// Night side by side.
+function themeSwatch(id) {
+  const piece = (tid) => h("span", { class: "tsw-light", "data-theme": tid },
+    h("span", { class: "tsw-slide" }, h("i"), h("i", { class: "short" })), h("span", { class: "lamp on" }), h("span", { class: "tsw-go" }));
+  return h("span", { class: `tsw${id === "auto" ? " split" : ""}`, "aria-hidden": "true" }, id === "auto" ? [piece("day"), piece("night")] : piece(id));
+}
+
+function drawThemes() {
+  const now = TutrTheme.get();
+  const auto = TutrTheme.resolve("auto");      // what Auto would show now
+  $("#theme-list").replaceChildren(...TutrTheme.THEMES.map((t) => {
+    const input = h("input", { type: "radio", name: "theme", value: t.id, class: "lamp-radio" });
+    input.checked = t.id === now;
+    input.addEventListener("change", () => { if (input.checked) TutrTheme.set(t.id); });
+    const note = t.id === "auto" ? `${t.note}: now ${auto.name}` : t.note;
+    return h("label", { class: `theme-opt${t.id === now ? " on" : ""}` }, input, themeSwatch(t.id),
+      h("span", { class: "theme-text" }, h("b", {}, t.name), h("span", { class: "muted small" }, note)));
+  }));
+}
+function showThemes() {
+  drawThemes();
+  $("#theme-dlg").showModal();
+  $("#theme-list input:checked")?.focus();
+}
+window.addEventListener("themechange", () => {
+  $("#theme-name").textContent = themeName();
+  if ($("#theme-dlg").open) {
+    const focused = document.activeElement && document.activeElement.value;
+    drawThemes();
+    if (focused) $(`#theme-list input[value="${focused}"]`)?.focus();
+  }
+});
+
+// ---------- history (the ⋯ menu): every tutor chat of the course (of every course on home), to open, star, rename or delete
+
+const MON_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function shortDay(s) {
+  const d = new Date(String(s || "").replace(" ", "T"));
+  return isNaN(d) ? String(s || "").slice(0, 10) : `${d.getDate()} ${MON_SHORT[d.getMonth()]}`;
+}
 async function showHistory() {
+  const cid = routeCourseId();
+  const c = cid && APP.courses[cid];
+  const code = c ? c.code : cid;
+  $("#history-title").textContent = cid ? `History · ${code}` : "History";
   const list = $("#history-list");
   list.replaceChildren(h("p", { class: "waiting" }, "Loading…"));
-  const cid = routeCourseId();
-  const course = cid && APP.courses[cid];
-  $("#history-title").textContent = course ? `History · ${course.code}` : "History";
-  $("#history-dlg").showModal();
-  const chats = (await api("/api/chats").catch(() => [])).filter((c) => !cid || c.course === cid);
-  list.replaceChildren();
-  if (!chats.length) list.append(h("p", { class: "muted" }, course ? `No tutor chats in ${course.code} yet.` : "No tutor chats yet."));
-  for (const c of chats) {
-    const open = () => { $("#history-dlg").close(); if (!c.deck) return go({ chat: c.id }); openChat(c.id); };
-    const title = renamable(c, "hist-title", () => { if (APP.deck && APP.deck.chat && APP.deck.chat.id === c.id) { APP.deck.chat.title = c.title; drawThread(); } });
-    const row = h("div", { class: "hist-row" },
-      starButton(c, () => { if (APP.deck && APP.deck.chat && APP.deck.chat.id === c.id) { APP.deck.chat.starred = c.starred; drawThread(); } }),
-      h("div", { class: "open" }, title,
-        h("button", { class: "hist-meta", type: "button", onclick: open },
-          `${c.code}${c.deck ? " · " + c.deck : ""} · ${c.count} question${c.count === 1 ? "" : "s"} · ${c.updated || c.created} · Open ›`)),
-      h("button", { class: "link quiet", type: "button", onclick: async () => {
-        if (!confirm(`Delete this chat?\n\n${c.title}`)) return;
-        await api("/api/chat/delete", { id: c.id, client: DRAFT.client }).catch(() => {});
-        row.remove();
-        if (APP.deck && APP.deck.chat && APP.deck.chat.id === c.id) { APP.deck.chat = null; drawThread(); }
-      } }, "Delete"));
-    list.append(row);
-  }
+  const dlg = $("#history-dlg");
+  if (!dlg.open) dlg.showModal();
+  let chats;
+  try { chats = await api("/api/chats"); } catch (e) { list.replaceChildren(h("p", { class: "err" }, e.message)); return; }
+  if (cid) chats = chats.filter((x) => x.course === cid);
+  if (!chats.length) { list.replaceChildren(h("p", { class: "hist-empty" }, cid ? `No tutor chats in ${code} yet.` : "No tutor chats yet.")); return; }
+  const current = () => (APP.deck && APP.deck.chat ? APP.deck.chat.id : null);
+  // A change to the chat open beside the slide shows in its chat bar too.
+  const mirror = (x) => {
+    const on = APP.deck && APP.deck.chat && APP.deck.chat.id === x.id ? APP.deck.chat : null;
+    if (!on) return;
+    on.title = x.title; on.starred = x.starred;
+    const bar = $("#thread .chat-bar");
+    if (bar) bar.replaceWith(chatBar(on));
+  };
+  list.replaceChildren(...chats.map((x) => {
+    const n = x.count || 0;
+    const row = h("div", { class: "hist-row" + (x.id === current() ? " cur" : "") });
+    const del = h("button", { class: "key small del", type: "button", title: "Delete this chat", onclick: async () => {
+      if (!confirm("Delete this chat?")) return;
+      try { await api("/api/chat/delete", { id: x.id, client: DRAFT.client }); } catch (e) { return toast(e.message); }
+      row.remove();
+      if (!$(".hist-row", list)) list.replaceChildren(h("p", { class: "hist-empty" }, cid ? `No tutor chats in ${code} yet.` : "No tutor chats yet."));
+      const d = APP.deck;
+      if (d && d.course === x.course) {
+        d.chats = (d.chats || []).filter((e) => e.id !== x.id);
+        if (d.chat && d.chat.id === x.id) { chatSwitched(d.course); d.chat = null; if ($("#thread")) drawThread(); else updateComposeHint(); }
+        else if ($("#thread .earlier")) drawThread();
+      }
+    } }, "Delete");
+    row.append(starButton(x, () => mirror(x)), renamable(x, "hist-title", () => mirror(x)),
+      h("button", { class: "hist-meta", type: "button", onclick: () => { dlg.close(); openChat(x.id); } },
+        [x.code, x.deck, `${n} question${n === 1 ? "" : "s"}`, x.updated ? shortDay(x.updated) : "", "Open ›"].filter(Boolean).join(" · ")),
+      del);
+    return row;
+  }));
 }
 
 // Tokens and cost of every model call, kept by the server across runs (a run: from the hub starting to it stopping).
@@ -3991,6 +4482,7 @@ function showPhoneQr() {
     : "Connect your phone to the same Wi-Fi, then scan this with its camera. Keep this computer on while you use it.";
   $("#qr").innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
   $("#qr-url").textContent = APP.phoneUrl;
+  $("#qr-wait").hidden = true;
   $("#qr-dlg").showModal();
 }
 
@@ -4021,8 +4513,13 @@ $("#search-input").addEventListener("input", (e) => {
     if (q.length < 2) { box.replaceChildren(); return; }
     const hits = await api(`/api/search?q=${encodeURIComponent(q)}`).catch(() => []);
     searchSel = -1;
+    // Each result: its path line, then the snippet with the match marked.
+    const marked = (t) => {
+      const i = t.toLowerCase().indexOf(q.toLowerCase());
+      return i < 0 ? [t] : [t.slice(0, i), h("mark", {}, t.slice(i, i + q.length)), t.slice(i + q.length)];
+    };
     box.replaceChildren(...(hits.length ? hits.map((x) => h("a", { href: `#c=${encodeURIComponent(x.course)}&d=${encodeURIComponent(x.deck)}&s=${x.slide}`, onclick: closeSearch },
-      h("b", {}, `${x.code} · ${x.topic} · ${x.deck} s${x.slide}`), h("span", {}, plain(x.text)))) : [h("p", {}, `Nothing matches "${q}".`)]));
+      h("b", {}, `${x.code} · ${x.topic} · ${x.deck} s${x.slide}`), h("span", {}, ...marked(plain(x.text))))) : [h("p", {}, `Nothing matches "${q}".`)]));
   }, 160);
 });
 $("#search-input").addEventListener("keydown", (e) => {
@@ -4034,12 +4531,14 @@ $("#search-input").addEventListener("keydown", (e) => {
     links[searchSel]?.scrollIntoView({ block: "nearest" });
   }
   if (e.key === "Enter" && links.length) { (links[searchSel] || links[0]).click(); }
-  if (e.key === "Escape") closeSearch();
+  // Escape in the box closes the search and nothing else (the page's own Escape order never sees it).
+  if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); closeSearch(); }
 });
 
 // ---------- keys
 
 document.addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog:modal")) return;   // a dialog is open: its keys are its own (Escape closes only it)
   const typing = e.target.closest("input, textarea, select, [contenteditable]");
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch(); return; }
   if (e.key === "Escape") {
@@ -4081,6 +4580,9 @@ document.addEventListener("keydown", (e) => {
 
 (async function init() {
   window.addEventListener("hashchange", route);
+  // A full page load warms the bay's lamps up once (never on a route change).
+  document.body.classList.add("warming");
+  setTimeout(() => document.body.classList.remove("warming"), 900);
   try {
     const m = await api("/api/models");
     APP.models = m.models;

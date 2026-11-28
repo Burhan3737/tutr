@@ -245,7 +245,7 @@ for reading aloud → voice document.)
 **ERR-001 · A failed answer shows an error in place.** [MODEL]
 If the tutor fails, the waiting line (and any partial answer) is replaced by a red error message. The question
 bubble stays on screen for now, but neither the question nor an answer is saved in the chat (after a reload, or
-the next redraw of the thread, the failed question is gone). The text the student typed is not put back in the box.
+the next redraw of the thread, the failed question is gone). The text the student typed is put back in the box.
 
 **ERR-002 · Error messages.**
 The error shown is the tutor's own message when it gives one, e.g. "That took too long. Try again.", "Claude didn't
@@ -655,16 +655,7 @@ location (slide or deck) and the student's words / the action; plus photo paths 
 
 ## Known issues in the current build (baseline as observed)
 
-- **History is broken.** ⋯ → History does nothing and raises a page error ("showHistory is not defined"); the dialog
-  never opens. As a result there is no on-screen way to delete a chat (CHAT-013), see more than five earlier chats,
-  or rename/star a chat other than the current one. The hub-side operations still work.
 - **Per-answer cost/time is never shown in the chat** (only stored, and shown in the Usage panel).
-- **A turn that finishes after "New chat" pulls the display back.** If New chat is pressed while an answer is still
-  being written, the answer is saved into the old chat; when it completes, devices display that old chat (or a
-  partial copy of it) although the course has no current chat, so the next question starts a new chat while the
-  screen shows the old one.
-- **Failed question text is lost** (ERR-001) and a **side follow-up typed during a streaming side answer is silently
-  dropped** (SIDE-003).
 - **Identical answers are de-duplicated on screen.** If an answer has exactly the same text and timing as one already
   in the chat, the asking device does not add it to its view (the server still saves it). Matters for fakes.
 - **New chat name shows short** until reload (CHAT-003).

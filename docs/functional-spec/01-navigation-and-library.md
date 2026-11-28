@@ -397,7 +397,8 @@ goes home.
 
 **NAV-086 — Menu behaviour.** The ⋯ button opens a menu; it closes on a second click, a click elsewhere, `Escape`, or
 any navigation. Items in order: **History**, **Model** picker, **Stick to slides** (with the course code), **Show
-words while dictating**, **Open on your phone** (only sometimes, NAV-089), **Usage** with this run's summary.
+words while dictating**, **Theme** with the current theme's name (NAV-105), **Open on your phone** (only sometimes,
+NAV-089), **Usage** with this run's summary.
 
 **NAV-087 — Model picker.** A drop-down of every model the tutor can use, grouped by provider (Claude Code first,
 then other providers by their best model), each option `<label> · <score>` (an intelligence score, higher = more
@@ -434,11 +435,11 @@ computer on while you use it.* Closed with ×.
   starts when the hub starts.
 - If usage can't be loaded: **Couldn't load usage.**
 
-**NAV-092 — History.** **[currently broken]** **History** should open a dialog **History · <code>** (or **History**
+**NAV-092 — History.** **History** opens a dialog **History · <code>** (or **History**
 outside a course) listing the saved tutor chats of the current course (all courses on home), starred first, each
 group newest first; each row: a star toggle, the title (click to rename), `<code> · <deck> · <N> question(s) ·
 <date> · Open ›`, and **Delete** (with confirmation). Empty: *No tutor chats in <code> yet.* / *No tutor chats yet.*
-Opening a chat → *tutor*. *Currently, choosing History closes the menu and nothing opens.*
+Opening a chat → *tutor*.
 
 **NAV-094 — Show words while dictating.** A per-browser checkbox, remembered (→ *voice*).
 
@@ -446,8 +447,18 @@ Opening a chat → *tutor*. *Currently, choosing History closes the menu and not
 
 ## K. Layout and theme
 
-**NAV-100 — Theme follows the system.** Light or dark colours follow the operating system's setting; there is no
-in-app theme switch. Reduced-motion settings turn animations off.
+**NAV-100 — Theme follows the system by default.** With the theme on **Auto** (NAV-105), light or dark colours follow
+the operating system's setting. Reduced-motion settings turn animations off.
+
+**NAV-105 — Theme.** **Theme** opens a dialog **Theme** with a radio group of themes, each with a small preview and
+one line on what it is: **Auto** (the default), **Day**, **Night**, **Day, high contrast**, **Night, high contrast**,
+**Dusk** and **Sodium**. Every theme is the same design with the same layout; only colours and contrast change.
+- Choosing one changes the colours at once, without reloading or leaving the page; the dialog stays open to compare
+  and closes with × or `Escape`. The menu item shows the chosen theme's name.
+- The choice is per browser, remembered across reloads, and followed by other tabs of the same browser.
+- **Auto** follows the system: Day when it is light, Night when it is dark, and their high-contrast versions when
+  the system asks for more contrast. Any other theme ignores the system setting.
+- The high-contrast themes keep body text at a contrast of at least 7:1 against the page.
 
 **NAV-101 — Phone layout at 760 px wide or less.**
 - Brand hidden; tighter page padding.
@@ -460,7 +471,7 @@ in-app theme switch. Reduced-motion settings turn animations off.
 *Previous slide (←)* / *Next slide (→)*), counter and **Text** under it; the tutor ask bar floats under the slide
 when closed, or a resizable panel on the right when open (→ *tutor*). The sidebar sits beside the page.
 
-**NAV-103 — Page title and icon.** The browser tab title is **Tutr**, with a small blue rounded-square icon.
+**NAV-103 — Page title and icon.** The browser tab title is **Tutr**, with a small amber rounded-square icon.
 
 ---
 
