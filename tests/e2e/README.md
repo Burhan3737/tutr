@@ -21,6 +21,17 @@ Needs Python 3.12 with the app's requirements (the hub runs for real) and Node 2
 Each test starts **its own hub** on a fresh copy of a library under `.runs/hubs/` (kept when the test fails, deleted
 when it passes), so tests never share state and never touch your real library, `.cache/` or a running Tutr.
 
+### Against another design
+
+The suite runs against the classic page (`static/`) unless `TUTR_DESIGN` names one of `designs/<name>/`
+([designs/README.md](../../designs/README.md)): `TUTR_DESIGN=segno npx playwright test`. The launcher passes the
+variable to the hub and refuses a name that isn't there. A design's results, report and hubs go to
+`.runs/design-<name>/`, so several designs can be tested at the same time. Every workflow test is the same for every
+design. Two tests name presentational values exactly (NAV-100's page background, NAV-103's icon colour); they read
+the design's own values from `designs/<name>/design.json`. Tests of known defects are marked
+`test.fail(stillBroken('<key>'), …)`: a design that fixes one lists the key under `fixes` in its `design.json`, and the
+test must then pass (`fixtures/hub.ts` lists the keys).
+
 ## Layout
 
 | Path | What |

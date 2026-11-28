@@ -3896,6 +3896,34 @@ $("#menu").addEventListener("click", (e) => {
   if (act === "usage") { closeMenu(); showUsage(); }
 });
 
+async function showHistory() {
+  const list = $("#history-list");
+  list.replaceChildren(h("p", { class: "waiting" }, "Loading…"));
+  const cid = routeCourseId();
+  const course = cid && APP.courses[cid];
+  $("#history-title").textContent = course ? `History · ${course.code}` : "History";
+  $("#history-dlg").showModal();
+  const chats = (await api("/api/chats").catch(() => [])).filter((c) => !cid || c.course === cid);
+  list.replaceChildren();
+  if (!chats.length) list.append(h("p", { class: "muted" }, course ? `No tutor chats in ${course.code} yet.` : "No tutor chats yet."));
+  for (const c of chats) {
+    const open = () => { $("#history-dlg").close(); if (!c.deck) return go({ chat: c.id }); openChat(c.id); };
+    const title = renamable(c, "hist-title", () => { if (APP.deck && APP.deck.chat && APP.deck.chat.id === c.id) { APP.deck.chat.title = c.title; drawThread(); } });
+    const row = h("div", { class: "hist-row" },
+      starButton(c, () => { if (APP.deck && APP.deck.chat && APP.deck.chat.id === c.id) { APP.deck.chat.starred = c.starred; drawThread(); } }),
+      h("div", { class: "open" }, title,
+        h("button", { class: "hist-meta", type: "button", onclick: open },
+          `${c.code}${c.deck ? " · " + c.deck : ""} · ${c.count} question${c.count === 1 ? "" : "s"} · ${c.updated || c.created} · Open ›`)),
+      h("button", { class: "link quiet", type: "button", onclick: async () => {
+        if (!confirm(`Delete this chat?\n\n${c.title}`)) return;
+        await api("/api/chat/delete", { id: c.id, client: DRAFT.client }).catch(() => {});
+        row.remove();
+        if (APP.deck && APP.deck.chat && APP.deck.chat.id === c.id) { APP.deck.chat = null; drawThread(); }
+      } }, "Delete"));
+    list.append(row);
+  }
+}
+
 // Tokens and cost of every model call, kept by the server across runs (a run: from the hub starting to it stopping).
 const kTok = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : `${n}`);
 const tokTotal = (t) => t.in + t.cache_read + t.cache_write + t.out;

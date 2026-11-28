@@ -6,7 +6,7 @@
  * with the chat being handed back to the model when the chat continues.
  */
 import * as fs from 'fs';
-import { test, expect } from '../../fixtures/hub';
+import { test, expect, stillBroken } from '../../fixtures/hub';
 import type { Hub } from '../../fixtures/hub';
 import {
   DEMO, SD1_S2, HW1, askBox, questions, answers, errors, thread, chatBar, panel, openSlide, openPanel, openTutor, ask,
@@ -341,7 +341,7 @@ test.describe('deleting chats', () => {
   });
 
   test('CHAT-013 CHAT-014 a chat can be deleted on screen from History, after a confirmation', async ({ page, hub }) => {
-    test.fail(true, 'BROKEN in current app: ⋯ → History does nothing ("showHistory is not defined"), so no chat can be '
+    test.fail(stillBroken('history'), 'BROKEN in current app: ⋯ → History does nothing ("showHistory is not defined"), so no chat can be '
       + 'deleted on screen; see "Known issues" in docs/functional-spec/02-tutor-and-chats.md');
     await openSlide(page, SD1_S2);
     await openMore(page);
@@ -358,7 +358,7 @@ test.describe('history', () => {
   test.use({ seed: seedWith((hub) => { sevenChats(hub); otherCourse(hub); chatFile(hub, '0000000000ff', { course: 'Other-Course', code: 'Other-Course', deck: 'EC-1', title: 'Other course chat' }, 'Other-Course'); }) });
 
   test('CHAT-014 History lists the course\'s chats with code, deck, questions, update, Open, star, rename and Delete', async ({ page }) => {
-    test.fail(true, 'BROKEN in current app: ⋯ → History raises "showHistory is not defined" and the dialog never opens; '
+    test.fail(stillBroken('history'), 'BROKEN in current app: ⋯ → History raises "showHistory is not defined" and the dialog never opens; '
       + 'see "Known issues" in docs/functional-spec/02-tutor-and-chats.md (CHAT-014)');
     const pageErrors: string[] = [];
     page.on('pageerror', (e) => pageErrors.push(e.message));
@@ -431,7 +431,7 @@ test.describe('old and missing chats', () => {
 
 test.describe('New chat while an answer is being written (known issue)', () => {
   test('CHAT-009 LIVE-008 after New chat mid-answer, every device shows the empty chat and the next question starts a new one', async ({ browser, hub }) => {
-    test.fail(true, 'BROKEN in current app: an answer finishing after New chat pulls the old chat back onto the screens '
+    test.fail(stillBroken('new-chat-during-answer'), 'BROKEN in current app: an answer finishing after New chat pulls the old chat back onto the screens '
       + 'while the course has no current chat; see "Known issues" in docs/functional-spec/02-tutor-and-chats.md');
     await hub.script([held('a', 'Old chat answer', '^chat:ask$')]);
     const [d1, d2] = await devices(browser, hub, 2);

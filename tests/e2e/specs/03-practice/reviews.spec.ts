@@ -8,7 +8,7 @@
  *   REV-011 the quality of the variation (model-dependent); the prompt's contents are pinned.
  */
 import * as fs from 'fs';
-import { test, expect } from '../../fixtures/hub';
+import { test, expect, stillBroken } from '../../fixtures/hub';
 import type { Hub } from '../../fixtures/hub';
 import {
   readText, DEMO, MARK_CLEAN, MARK_UNREADABLE, MARK_WRONG, apiCheck, apiNew, hubState, iso, mark, practiceRules, problem,
@@ -170,7 +170,7 @@ test.describe('the review page with a note', () => {
     review('nnnn000001', -1, { note: 'draw the curves first' })] })) });
 
   test('REV-015 the result of a review shows "Your note from last time"', async ({ page, hub }) => {
-    test.fail(true, 'BROKEN in current app: the due-items list sent to the review page has no note, so the box never '
+    test.fail(stillBroken('review-note'), 'BROKEN in current app: the due-items list sent to the review page has no note, so the box never '
       + 'appears; see docs/functional-spec/03-practice-reviews-drills.md REV-015');
     await hub.script(practiceRules({}, MARK_WRONG));
     await page.goto('/#review=Demo-Course');

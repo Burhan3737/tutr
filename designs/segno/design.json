@@ -1,0 +1,20 @@
+{
+  "title": "Segno",
+  "tagline": "Your semester as a score: every exam a fermata, every mistake a repeat.",
+  "background": {
+    "light": "rgb(228, 216, 229)",
+    "dark": "rgb(24, 15, 26)"
+  },
+  "icon": {
+    "fill": "#742b7f"
+  },
+  "fixes": [
+    "history",
+    "error-red",
+    "search-escape",
+    "failed-question-text",
+    "side-followup",
+    "read-closes-side",
+    "new-chat-during-answer"
+  ]
+}

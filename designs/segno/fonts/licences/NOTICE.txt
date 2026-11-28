@@ -1,0 +1,18 @@
+Fonts vendored for the Segno design of Tutr. All are under the SIL Open Font License 1.1 (licence texts beside this file).
+
+Literata-Roman.woff2, Literata-Italic.woff2
+  From Literata (The Literata Project Authors, https://github.com/googlefonts/literata), via github.com/google/fonts.
+  Modified: variable axes limited (roman wght 400-700, italic wght 400-600; opsz 12-36), subset to Latin and common
+  punctuation, converted to WOFF2. Family name unchanged (no Reserved Font Name).
+
+BodoniModa-Roman.woff2, BodoniModa-Italic.woff2
+  From Bodoni Moda (The Bodoni Moda Project Authors, https://github.com/indestructible-type/Bodoni), via google/fonts.
+  Modified: variable axes limited (roman wght 400-700, italic wght 400-600; opsz 20-96), subset to Latin, WOFF2.
+  Family name unchanged (no Reserved Font Name).
+
+SegnoGlyphs.woff2
+  Derived from Bravura (Steinberg Media Technologies GmbH, https://github.com/steinbergmedia/bravura), which declares
+  the Reserved Font Name "Bravura". This modified version (subset to about 90 SMuFL glyphs, WOFF2) is therefore
+  renamed "Segno Glyphs", as the OFL requires. The original licence is Bravura-OFL.txt.
+
+Built with .agentTempWork/redesign/time/scripts/build_fonts.py (fontTools).

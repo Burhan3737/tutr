@@ -24,7 +24,9 @@ next test covers.
 1. Get the repo and open a terminal in its folder.
 2. Run `start.bat`. On the first run it copies `example-library\` to `library\` (your study library) and puts the
    `preparing-slides` skill in `library\.claude\skills\`, installs the packages, then asks how to open the app:
-   this computer only, your phone on the same Wi-Fi, or anywhere through a Cloudflare link.
+   this computer only, your phone on the same Wi-Fi, or anywhere through a Cloudflare link. Then it asks which design
+   to show: Classic, Yellow Room, Segno or Lemma (Enter keeps the last one). Every design is the same app with the
+   same features and data; see [designs/README.md](designs/README.md).
 3. The browser opens on the example course (`Demo-Course`). Try it, then delete it or replace it with your own.
 
 To keep your library somewhere else, skip the copy by pointing at it first: put `{"library": "D:/study"}` in
@@ -86,6 +88,8 @@ beside the skill because the skill is copied into each library.
 `tests/e2e/` is the end-to-end workflow suite (Playwright): every user workflow, run against the hub with the AI
 and speech models faked. It is the behavioural baseline, described in plain language in
 [docs/functional-spec/](docs/functional-spec/README.md). See [tests/e2e/README.md](tests/e2e/README.md) to run it.
+It runs against Classic by default and against another design with `TUTR_DESIGN=<name>` (see
+[designs/README.md](designs/README.md)).
 
 `tests/verify/` holds the tools used to check the hub against an older version on copies of the same data
 (`verify_hubs.py`: everything each hub shows, sends to the model and writes, compared), plus a short run with a real

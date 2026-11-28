@@ -32,11 +32,12 @@ python -c "import claude_agent_sdk, faster_whisper, kokoro_onnx" 2>nul || (
 )
 choice /c 123 /n /m "  Choose 1, 2 or 3: "
 echo.
+rem Then Tutr asks which design to show, classic or one from the designs folder; Enter keeps the last one.
 if errorlevel 3 (
-  python server.py --tunnel --open
+  python server.py --tunnel --open --design ask
 ) else if errorlevel 2 (
-  python server.py --lan --open
+  python server.py --lan --open --design ask
 ) else (
-  python server.py --open
+  python server.py --open --design ask
 )
 pause

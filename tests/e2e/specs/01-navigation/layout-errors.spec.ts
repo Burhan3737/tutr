@@ -7,7 +7,7 @@
  * //   would kill any Tutr the user is running and needs cloudflared/internet for tunnels)
  */
 import * as fs from 'fs';
-import { test, expect } from '../../fixtures/hub';
+import { test, expect, designLook } from '../../fixtures/hub';
 import { DEMO, SD1_HASH, addCourse, addDeck, seedWith, atSlide, blur, crumbs, main } from './helpers';
 
 const err = (page) => page.locator('#main p.err');     // locator: markup hook (error page)
@@ -114,9 +114,12 @@ test.describe('NAV-100 theme', () => {
     await page.goto('/');
     await expect(page.getByRole('button', { name: /Start session/ })).toBeVisible();
     const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(await bg()).toBe('rgb(250, 249, 247)');
+    // (the exact colours are the design's own: designs/<name>/design.json; classic's are rgb(250, 249, 247) / rgb(22, 21, 26))
+    const look = designLook().background;
+    expect(look.light).not.toBe(look.dark);
+    expect(await bg()).toBe(look.light);
     await page.emulateMedia({ colorScheme: 'dark' });
-    await expect.poll(bg).toBe('rgb(22, 21, 26)');
+    await expect.poll(bg).toBe(look.dark);
     await expect(page.getByRole('button', { name: /theme|dark|light/i })).toHaveCount(0);
   });
 
@@ -165,7 +168,11 @@ test.describe('NAV-103 title and icon', () => {
     await expect(page).toHaveTitle('Tutr');
     const icon = decodeURIComponent((await page.locator('link[rel="icon"]').getAttribute('href'))!);
     expect(icon).toMatch(/^data:image\/svg\+xml,/);
-    expect(icon).toMatch(/<rect[^>]*rx="\d+"[^>]*fill="#2f5bb7"/);
+    // (the colour is the design's own: designs/<name>/design.json; classic's is #2f5bb7)
+    const fill = designLook().icon.fill.toLowerCase();
+    const rect = [...icon.matchAll(/<rect\b[^>]*>/g)].map((m) => m[0]).find((r) => /\brx="\d+(\.\d+)?"/.test(r));
+    expect(rect, 'a rounded <rect> in the icon').toBeTruthy();
+    expect(rect!.toLowerCase()).toContain(`fill="${fill}"`);
   });
 });
 

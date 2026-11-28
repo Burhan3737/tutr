@@ -5,6 +5,7 @@ practice problems, marks your work and brings your mistakes back for review.
     python server.py --open     # also opens the browser
     python server.py --lan      # also reachable from phones on the same network
     python server.py --tunnel   # also reachable from anywhere, via a Cloudflare quick tunnel
+    python server.py --design <name>   # show another design of the app (designs/<name>/; default: classic)
 
 Nothing is configured here. Any folder in the library with a `course.json` is a course; its decks come from
 decks/<folder>/deck.json, its topics from course.json and its exam dates from me/progress.md (see library.py).
@@ -30,7 +31,83 @@ import tutor as T
 import voice as V
 
 HERE = Path(__file__).resolve().parent
-STATIC = HERE / "static"
+STATIC = HERE / "static"        # the classic design, and the shared vendor/ files every design can use
+DESIGNS = HERE / "designs"      # the other designs: designs/<name>/, each with its own index.html, scripts and styles
+
+
+def design_names():
+    """The designs this copy of Tutr can show: "classic" (static/), then every designs/<name>/ with an index.html."""
+    found = sorted(p.name for p in DESIGNS.iterdir() if (p / "index.html").is_file()) if DESIGNS.is_dir() else []
+    return ["classic"] + found
+
+
+def design_dir(name):
+    """The folder a design is served from, or None when there's no such design."""
+    name = (name or "").strip().lower() or "classic"
+    if name == "classic":
+        return STATIC
+    return DESIGNS / name if name in design_names() else None
+
+
+def design_info(name):
+    """A design's display name and one-line description (designs/<name>/design.json: "title", "tagline")."""
+    if name == "classic":
+        return {"title": "Classic", "tagline": "the original Tutr"}
+    try:
+        d = json.loads((DESIGNS / name / "design.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    return {"title": str(d.get("title") or name), "tagline": str(d.get("tagline") or "")}
+
+
+LAST_DESIGN = T.WORK / "last-design"     # the design chosen last time, offered first by --design ask
+
+
+def ask_design():
+    """`--design ask` (start.bat): list the designs and let the user pick one; Enter takes the one used last time."""
+    names = design_names()
+    try:
+        last = LAST_DESIGN.read_text(encoding="utf-8").strip()
+    except OSError:
+        last = ""
+    last = last if last in names else "classic"
+    if len(names) == 1 or not sys.stdin or not sys.stdin.isatty():
+        return last
+    print("  Which design?\n")
+    for i, n in enumerate(names, 1):
+        info = design_info(n)
+        mark = "   (last time)" if n == last else ""
+        print(f"  {i}  {info['title']:<14} {info['tagline']}{mark}")
+    print()
+    while True:
+        try:
+            got = input(f"  Choose 1-{len(names)} (Enter: {design_info(last)['title']}): ").strip()
+        except (EOFError, KeyboardInterrupt):
+            got = ""
+        if not got:
+            choice = last
+            break
+        if got.isdigit() and 1 <= int(got) <= len(names):
+            choice = names[int(got) - 1]
+            break
+        if got.lower() in names:
+            choice = got.lower()
+            break
+    print()
+    try:
+        LAST_DESIGN.parent.mkdir(parents=True, exist_ok=True)
+        LAST_DESIGN.write_text(choice, encoding="utf-8")
+    except OSError:
+        pass
+    return choice
+
+
+# Which design the page is served from: --design on the command line, else TUTR_DESIGN (the end-to-end suite runs
+# against a design this way), else classic. A design folder holds what it changes; any file it doesn't have
+# (vendor/, for one) is served from static/.
+DESIGN = (os.environ.get("TUTR_DESIGN") or "classic").strip().lower()
+WEB = design_dir(DESIGN) or STATIC
 
 
 def _drafts_file(course):
@@ -134,7 +211,18 @@ def _voice_hint(req):
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
-        super().__init__(*a, directory=str(STATIC), **kw)
+        super().__init__(*a, directory=str(WEB), **kw)
+
+    def translate_path(self, path):
+        """The chosen design's own file when it has one, else the classic one from static/."""
+        own = super().translate_path(path)
+        if WEB == STATIC or os.path.exists(own):
+            return own
+        mine, self.directory = self.directory, str(STATIC)
+        try:
+            return super().translate_path(path)
+        finally:
+            self.directory = mine
 
     def log_message(self, fmt, *args):
         pass
@@ -645,15 +733,26 @@ def stop_other_hubs(first, count=20):
 
 
 def main():
+    global PHONE_URL, DESIGN, WEB
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--lan", action="store_true", help="also reachable from phones/tablets (anyone) on the same network")
     ap.add_argument("--tunnel", action="store_true",
                     help="also reachable from anywhere through a Cloudflare quick tunnel (anyone with the link)")
     ap.add_argument("--open", action="store_true", help="open the browser")
+    ap.add_argument("--design", default=DESIGN,
+                    help=f"which design to show: {', '.join(design_names())}, or 'ask' to choose from a list "
+                         "(default: classic, or TUTR_DESIGN)")
     args = ap.parse_args()
     sys.stdout.reconfigure(errors="replace")    # the ⋯ and → below can't be encoded on some consoles
-    global PHONE_URL
+    wanted_design = args.design.strip().lower() or "classic"
+    if wanted_design == "ask":
+        wanted_design = ask_design()
+    if design_dir(wanted_design) is None:
+        print(f"There's no design called \"{args.design}\" here, so Tutr shows the classic one.\n"
+              f"Designs in this copy: {', '.join(design_names())}.\n")
+        wanted_design = "classic"
+    DESIGN, WEB = wanted_design, design_dir(wanted_design)
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     srv, wanted = None, args.port
     old = stop_other_hubs(wanted)
@@ -675,6 +774,7 @@ def main():
     if args.port != wanted:
         print(f"Port {wanted} is already in use (another Tutr window?), so this one uses port {args.port}.")
     print(f"Tutr is running on this computer: {url}")
+    print(f"Design: {DESIGN}")
     if args.lan:
         print(f"\nOn your phone or tablet (same Wi-Fi), open:\n\n    {PHONE_URL}\n\n"
               "or scan the QR code in Tutr's ⋯ menu → Open on your phone.\n"
@@ -699,7 +799,7 @@ def main():
     if not tunnel:
         ready.set()
     print("\nKeep this window open while you study. Close it (or press Ctrl+C) to stop the hub.")
-    T.log(f"start host={host} port={args.port} tunnel={bool(tunnel)}")
+    T.log(f"start host={host} port={args.port} tunnel={bool(tunnel)} design={DESIGN}")
     # Models already on disk load in the background now (a few seconds), so reading aloud and dictation are ready when
     # first used. A first-ever download still waits until voice is used.
     threading.Thread(target=lambda: V.downloaded() and V.warm(), daemon=True).start()

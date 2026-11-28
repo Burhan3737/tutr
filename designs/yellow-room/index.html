@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Tutr</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 32 32%22%3E%3Crect width%3D%2232%22 height%3D%2232%22 rx%3D%228%22 fill%3D%22%23c47f12%22%2F%3E%3Cg fill%3D%22%232a1a06%22%3E%3Crect x%3D%226.5%22 y%3D%226.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3Crect x%3D%2213.5%22 y%3D%226.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3Crect x%3D%2220.5%22 y%3D%226.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3Crect x%3D%226.5%22 y%3D%2213.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3Crect x%3D%2220.5%22 y%3D%2213.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3Crect x%3D%226.5%22 y%3D%2220.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3Crect x%3D%2213.5%22 y%3D%2220.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3Crect x%3D%2220.5%22 y%3D%2220.5%22 width%3D%225%22 height%3D%225%22%2F%3E%3C%2Fg%3E%3Crect x%3D%2213%22 y%3D%2213%22 width%3D%226%22 height%3D%226%22 fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E">
+<link rel="preload" href="fonts/Archivo-YR.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="vendor/katex.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="session-bar" id="session-bar" hidden></div>
+<header class="top rail">
+  <button class="icon-btn nav-btn" id="nav-btn" type="button" aria-controls="sidenav" aria-expanded="false" title="Topics sidebar ( [ )" aria-label="Show or hide the topics sidebar">
+    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14M3 10h14M3 15.5h9"/><path d="M14.5 13.5l2 2-2 2"/></svg>
+  </button>
+  <a class="brand" href="#" aria-label="Tutr home"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor" opacity=".55"><rect x="4" y="4" width="4" height="4"/><rect x="9" y="4" width="4" height="4"/><rect x="14" y="4" width="4" height="4"/><rect x="4" y="9" width="4" height="4"/><rect x="14" y="9" width="4" height="4"/><rect x="4" y="14" width="4" height="4"/><rect x="9" y="14" width="4" height="4"/><rect x="14" y="14" width="4" height="4"/></g><rect class="lit-die" x="8.6" y="8.6" width="4.8" height="4.8" stroke="currentColor" stroke-width=".8"/></svg>Tutr</a>
+  <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
+  <button class="icon-btn" id="search-btn" type="button" aria-label="Search all slides (Ctrl K)" title="Search all slides (Ctrl K)">
+    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M9 1.8v2.4M9 13.8v2.4M1.8 9h2.4M13.8 9h2.4M13 13l5 5"/></svg>
+  </button>
+  <button class="icon-btn" id="menu-btn" type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false">
+    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8v4M10 8v4M16 8v4"/></svg>
+  </button>
+</header>
+
+<div class="body-row">
+  <aside class="sidenav" id="sidenav" aria-label="Topics" hidden></aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div class="nav-scrim" id="nav-scrim" hidden></div>
+
+<div class="menu pop" id="menu" role="menu" hidden>
+  <button role="menuitem" type="button" data-act="history">History</button>
+  <label class="menu-row">Model <select id="model-pick"></select></label>
+  <label class="menu-row" id="slides-only-row"><input type="checkbox" id="slides-only" class="lamp-check"> Stick to slides <span class="muted" id="slides-only-course"></span></label>
+  <label class="menu-row" id="dict-preview-row"><input type="checkbox" id="dict-preview" class="lamp-check"> Show words while dictating</label>
+  <button role="menuitem" type="button" data-act="phone" id="phone-item" hidden>Open on your phone</button>
+  <button role="menuitem" type="button" data-act="usage">Usage <span class="muted" id="usage-sum"></span></button>
+</div>
+
+<div class="overlay" id="search" hidden>
+  <div class="search-box pop" role="dialog" aria-label="Search all slides">
+    <div class="search-field"><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M9 1.8v2.4M9 13.8v2.4M1.8 9h2.4M13.8 9h2.4M13 13l5 5"/></svg><input id="search-input" type="search" placeholder="Search all slides" autocomplete="off" aria-label="Search all slides"></div>
+    <div class="search-results" id="search-results"></div>
+  </div>
+</div>
+
+<dialog class="dlg bezelled" id="history-dlg">
+  <div class="dlg-head"><h2 id="history-title">History</h2><form method="dialog"><button class="icon-btn x-close" aria-label="Close"></button></form></div>
+  <div id="history-list" class="dlg-body"></div>
+</dialog>
+
+<dialog class="dlg bezelled" id="usage-dlg">
+  <div class="dlg-head"><h2>Usage</h2><form method="dialog"><button class="icon-btn x-close" aria-label="Close"></button></form></div>
+  <div id="usage-body" class="dlg-body"></div>
+</dialog>
+
+<dialog class="dlg bezelled" id="qr-dlg">
+  <div class="dlg-head"><h2 id="qr-title">Open on your phone</h2><form method="dialog"><button class="icon-btn x-close" aria-label="Close"></button></form></div>
+  <div class="dlg-body">
+    <p id="qr-text">Connect your phone to the same Wi-Fi, then scan this with its camera.</p>
+    <div class="qr" id="qr"></div>
+    <p class="qr-wait" id="qr-wait" hidden><span class="lamp on" aria-hidden="true"></span>Waiting for the photo…</p>
+    <p class="muted small" id="qr-url"></p>
+  </div>
+</dialog>
+
+<input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+
+<script src="vendor/qrcode.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/katex.min.js"></script>
+<script src="visuals.js"></script>
+<script src="drafts.js"></script>
+<script src="world.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

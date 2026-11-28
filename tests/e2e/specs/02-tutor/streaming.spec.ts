@@ -5,7 +5,7 @@
  * wrong" message for a side question is in side.spec.ts (SIDE-008), for practice marking in 03-practice/practice.spec.ts.
  * ERR-003 (photos come back after a failed question) is in photos.spec.ts.
  */
-import { test, expect } from '../../fixtures/hub';
+import { test, expect, stillBroken } from '../../fixtures/hub';
 import {
   DEMO, askBox, questions, answers, waiting, errors, thread, panel, openPanel, openTutor, ask, settled, action, scope,
   rule, held, chatIds, onlyChat, readChat, hubStateChat,
@@ -281,7 +281,7 @@ test.describe('errors', () => {
   });
 
   test('ERR-001 the error message is shown in red', async ({ page, hub }) => {
-    test.fail(true, 'BROKEN in current app: the error shows in the normal text colour on a grey box, not red (.err uses '
+    test.fail(stillBroken('error-red'), 'BROKEN in current app: the error shows in the normal text colour on a grey box, not red (.err uses '
       + 'var(--text)); docs/functional-spec/02-tutor-and-chats.md ERR-001 / LIVE-004 / SIDE-008 say red');
     await hub.script([rule('^chat:ask$', { error: 'Claude reported an error. Try again in a moment.' })]);
     await openPanel(page);
@@ -293,7 +293,7 @@ test.describe('errors', () => {
   });
 
   test('ERR-001 the text of a failed question is put back in the Ask box', async ({ page, hub }) => {
-    test.fail(true, 'BROKEN in current app: a failed question\'s text is lost (the box stays empty); see "Known issues" in '
+    test.fail(stillBroken('failed-question-text'), 'BROKEN in current app: a failed question\'s text is lost (the box stays empty); see "Known issues" in '
       + 'docs/functional-spec/02-tutor-and-chats.md (ERR-001)');
     await hub.script([rule('^chat:ask$', { error: 'Claude reported an error. Try again in a moment.' })]);
     await openPanel(page);

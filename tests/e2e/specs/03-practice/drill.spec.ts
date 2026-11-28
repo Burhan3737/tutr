@@ -10,7 +10,7 @@
  *            always builds a range for a drill start, and an empty one is refused with DRILL-004's message instead.
  *   DRILL-007 dictation and Ask-box photos as drill replies (voice / tutor areas).
  */
-import { test, expect } from '../../fixtures/hub';
+import { test, expect, stillBroken } from '../../fixtures/hub';
 import type { Hub } from '../../fixtures/hub';
 import type { APIRequestContext, Page } from '@playwright/test';
 import {
@@ -344,7 +344,7 @@ test.describe('drill records', () => {
   });
 
   test('DRILL-007 an empty drill reply with no photo is refused', async ({ api, hub }) => {
-    test.fail(true, 'BROKEN in current app: the hub accepts a blank drill_reply (it sends "(see the photos)" to the '
+    test.fail(stillBroken('drill-blank'), 'BROKEN in current app: the hub accepts a blank drill_reply (it sends "(see the photos)" to the '
       + 'model) instead of refusing it with "Type a question first."; see docs/functional-spec/03-practice-reviews-drills.md DRILL-007');
     await hub.script(drillRules());
     await startDrill(api);

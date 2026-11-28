@@ -1,0 +1,7 @@
+{
+  "title": "Lemma",
+  "tagline": "Understanding, constructed.",
+  "background": { "light": "rgb(238, 241, 242)", "dark": "rgb(15, 27, 33)" },
+  "icon": { "fill": "#3a88b5" },
+  "fixes": ["history", "error-red", "search-escape", "failed-question-text", "read-closes-side", "side-followup", "new-chat-during-answer"]
+}
