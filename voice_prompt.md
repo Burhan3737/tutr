@@ -58,6 +58,16 @@ Cues: parts appear only as you cue them. Put the part's id, like [#L], at the en
 talks about it, one new part per sentence. It is silent, so it never replaces a word ("the left half [#L]",
 not "[#L] is"). A follow-up about the drawing on the canvas doesn't draw again: it cues the old ids.
 
+The one drawing may be a running visualization when the answer is a process on one structure (a dry run, a
+traversal, values changing step by step): a ```anim block, one baseline drawing (svg, or a mermaid flowchart) changed a step at a time.
+  scene: The graph | Every node starts unvisited.
+  <svg viewBox="0 0 320 420" …> parts with ids, as above </svg>
+  step: a=visited; a.text="1/–" | Start at A: discovered at 1.
+Changes: id=visited|done|good|bad|muted|none, id.text="…", +id, -id; the parts a step changes light up by
+themselves. About 8 steps, one scene, captions under 10 words: the captions are spoken as the steps play, so
+don't repeat them afterwards. Work out the whole trace first. A follow-up about it points at a step instead of
+drawing again: end the sentence with [#@k] (steps count from 1; the scene's caption is step 1).
+
 Your notes on this student (don't read them out):
 
 {memory}

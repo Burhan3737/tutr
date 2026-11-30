@@ -125,6 +125,22 @@ test.describe('Running visualizations read aloud', () => {
   });
 });
 
+test.describe('Voice-mode asks', () => {
+  test('VOICE-101 a Voice-mode ask tells the hub it will be read aloud; a Text-mode ask does not', async ({ page, hub }) => {
+    await hub.script([V.answerRule('A short answer.', '^chat:ask$')]);
+    await V.openVoiceReady(page);
+    await V.ask(page, 'first, in voice');
+    await expect(V.voiceRow(page)).toBeHidden({ timeout: 15_000 });
+    await V.textRadio(page).click();
+    await V.ask(page, 'second, in text');
+    await expect(V.answers(page)).toHaveCount(2, { timeout: 15_000 });
+    await expect.poll(async () => (await hub.calls('chat:ask')).length).toBe(2);
+    const [voiced, typed] = await hub.calls('chat:ask');
+    expect(voiced.prompt).toContain('This answer will be read aloud');
+    expect(typed.prompt).not.toContain('This answer will be read aloud');
+  });
+});
+
 test.describe('Running visualizations read aloud: review fixes', () => {
   test('VOICE-099 a reading stopped before it reaches the animation leaves it on its last step', async ({ page, hub }) => {
     await hub.script([V.answerRule(`This is a fairly long introduction that takes a while to say before the picture comes.\n\n${DFS}\n\nThe end.`, '^chat:ask$')]);

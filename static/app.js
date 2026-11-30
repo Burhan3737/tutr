@@ -2753,7 +2753,7 @@ async function tutorAsk(mode, question = "", { spoken = false, drill = null } = 
   });
   try {
     const r = await apiStream("/api/tutor", { course: d.course, tag: d.tag, n, mode, question, spoken, drill, model: APP.model, slides_only: slidesOnly(d.course),
-      turn, client: DRAFT.client, photos }, {
+      turn, client: DRAFT.client, photos, voiced }, {      // (voiced: read aloud as written, so the tutor keeps to the voice's limits)
       status,
       text: (t) => grow(streamed += t),
     });

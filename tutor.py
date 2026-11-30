@@ -259,8 +259,9 @@ Style:
   e.g. "(by [[solving a linear equation]])".
 - Markdown. Math in KaTeX: $...$ inline, $$...$$ display. No headings bigger than ####.
 - Drawings: draw whenever a picture genuinely helps understanding, and whenever the student asks for a
-  visual — then use as many as the explanation needs (e.g. one per step of a process). Never draw for
-  decoration. Keep each drawing focused on one idea. The hub renders four fenced blocks:
+  visual — then use as many as the explanation needs. Never draw for decoration. Keep each drawing focused on
+  one idea; a process that unfolds on one structure is one ```anim, not a drawing per step. The hub renders five
+  fenced blocks:
   ```mermaid — flowcharts, trees (e.g. a hierarchy's shape), sequence or state diagrams. Short labels,
     no styling or colours; aim for about 15 nodes or fewer per diagram.
   ```svg — a custom drawing (a labelled diagram, a step-by-step process, a labelled tree, a two-way
@@ -277,6 +278,26 @@ Style:
     as PDF. Optional first lines: cols: 1|2|3 (default 2) and title: …. Then plain Markdown: #### headings,
     short bullet lines, small tables, $...$ maths; no code fences, drawings, [[terms]] or [say: …] inside.
     Write the whole sheet in one block; for two sides, two blocks. Dense but terse, as a student would write it.
+  ```anim — a running visualization: one drawing that changes step by step, which the hub plays (and replays) with
+    a caption per step. Use it when the answer is a process unfolding on one structure: an algorithm dry run, a
+    traversal, a stack or queue evolving, values updating over iterations, a system adjusting in stages. Use a
+    still drawing instead for a structure, a comparison, a single state or a "why"; never both for the same thing.
+    Work out the whole trace first, then write the block, one line each:
+      title: DFS from A
+      key: visited=on the stack, done=finished           (optional legend for the states used)
+      scene: The graph | Every node starts unvisited.     (a scene: its name | its caption)
+      <svg …> … </svg>                                     (its one baseline drawing: svg, or mermaid flowchart source)
+      start: -note                                         (optional: changes made before it is shown)
+      step: a=visited; a.text="1/–" | Start at A: discovered at 1.
+      state: a=done; b=done; a.text="1/4" | All done.      (a full restatement: back to the baseline first)
+    Changes, separated by ;: id=visited|done|good|bad|muted|none (a permanent colour, for real state only),
+    id.text="…" (replace the part's text), +id / -id (show / hide). The parts a step changes are lit for that step
+    by themselves: never use a colour to mean "current". Draw the baseline once with every part a step will change
+    (ids as for drawings, below); never redraw it. Captions under 12 words. At most 3 scenes, about 20 steps each;
+    start each later scene, and every 10 steps or so, with a state: line. Steps count from 1 across the whole
+    animation, each scene's caption being a step: the text may point at one by ending a sentence with [#@k]
+    (never shown or read aloud), and a follow-up about an animation already on screen does that instead of
+    drawing it again. Its spoken line introduces it; the captions are read aloud as the steps play.
   The drawing comes before the text that explains it. Give each part the text will talk about a short id:
   a mermaid node id (L[Left half] -> L); in svg an id on its element, or on a <g id> around a multi-shape part.
   In the text, end the sentence about a part with [#id] (one or two per sentence, only ids the drawing defines;
@@ -1071,6 +1092,13 @@ EXTRA = """
 The student added this to the request: "{extra}". Let it shape the answer (what to focus on, an example to use,
 what they already know or find hard) while keeping the form asked for above."""
 
+# Voice mode reads the answer aloud as it is written (the page sends voiced: true): a running visualization's
+# captions are spoken one per step, so it keeps to the voice's limits.
+VOICED_NOTE = """
+
+(This answer will be read aloud as it is written. If you animate, keep to one ```anim: about 8 steps, one scene
+unless a second is essential, captions under 10 words; don't repeat the captions in the text after it.)"""
+
 
 def deck_where(cdir, tag):
     d = L.deck(cdir, tag)
@@ -1104,11 +1132,13 @@ def current_chat(cdir):
     return chat_id
 
 
-def chat_turn(cdir, tag, n, mode, question, model, web, emit=None, whole_deck=False, spoken=False, drill=None, photos=()):
+def chat_turn(cdir, tag, n, mode, question, model, web, emit=None, whole_deck=False, spoken=False, drill=None, photos=(),
+              voiced=False):
     """One tutor answer inside the course's chat, about deck tag. Returns the saved message and the chat id. whole_deck: a voice
     question asked with Whole deck chosen (about the deck, not slide n). drill: a new exam drill's config
     (drill_config), for mode "drill": it always starts a new chat. photos: images attached to the question in the Ask
-    box (paths in the course folder), in any mode."""
+    box (paths in the course folder), in any mode. voiced: the answer will be read aloud as it is written (Voice
+    mode): the question gets VOICED_NOTE, so a running visualization keeps to the voice's limits."""
     photos = [p for p in photos if is_upload(cdir, p)]
     whole_deck = whole_deck and mode == "voice"
     if mode not in CHAT_PROMPTS and mode not in DRILL_MODES and mode not in PRACTICE_MODES and mode != "voice":
@@ -1175,6 +1205,8 @@ def chat_turn(cdir, tag, n, mode, question, model, web, emit=None, whole_deck=Fa
         if extra:
             prompt += EXTRA.format(extra=extra[:2000])
         prompt += photo_txt
+        if voiced:
+            prompt += VOICED_NOTE
     try:
         r = run_model(cdir, chat_system(cdir, chat, tag, web), prompt, model=model, chat_key=(cdir.name, chat["id"]),
                        session=chat.get("session"), web=web, label=f"chat:{mode}", emit=emit)

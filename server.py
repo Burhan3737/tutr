@@ -466,6 +466,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 d = req.get("drill") or {}
                 drill = T.drill_config(c, d.get("decks"), d.get("papers"), d.get("focus"))
             n, spoken = _int(req.get("n")), req.get("spoken") is True
+            voiced = req.get("voiced") is True      # Voice mode: the answer is read aloud as it is written
             def work(emit):
                 # The photos attached in the Ask box go with this question: they come off the box on every device
                 # (back on if the turn fails).
@@ -480,7 +481,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                         emit(kind, data)
                 try:
                     chat, msg = T.chat_turn(c, tag, n, mode, q, model, web, both,
-                                            whole_deck=req.get("scope") == "deck", spoken=spoken, drill=drill, photos=sent)
+                                            whole_deck=req.get("scope") == "deck", spoken=spoken, drill=drill, photos=sent,
+                                            voiced=voiced)
                 except Exception as e:
                     DRAFTS.turn_end(c.name, turn, error=str(e) if isinstance(e, T.TutorError) else "Something went wrong. Try again.")
                     for rel in sent:

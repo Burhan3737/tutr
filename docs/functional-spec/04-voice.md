@@ -180,6 +180,10 @@ leaves the player where the student put it.
 **VOICE-100 — ▶ Play replays it.** ▶ Play on a finished answer plays its animation again from step 1 with the
 captions; a sentence ending with `[#@k]` (DRW-012) puts it at step k as it is said.
 
+**VOICE-101 — The tutor knows a Voice-mode answer is read aloud.** A question asked in Voice mode with the voice
+ready tells the hub so; the tutor is then asked to keep an animation to about 8 steps, one scene, short captions,
+and not to repeat them afterwards. A Text-mode question does not. [model] for what the tutor does with it.
+
 ## 5. What is said (spoken text rules)
 
 The tutor writes Markdown with maths, tables and drawings; what is spoken is a speakable version of it.
@@ -425,8 +429,9 @@ light of the slides, and asks one short question back if it really cannot tell w
 **VOICE-087 — At most one drawing, early.** A spoken answer draws only when asked to show something or when the
 answer is about steps or a structure (not for a "why" question): one drawing, placed right after the first
 sentence, tall-and-narrow, a flowchart of at most 10 nodes or a small SVG, its parts revealed as the sentences
-naming them are spoken (VOICE-021). A follow-up about the drawing already on screen refers to its parts instead of
-drawing again. [model]
+naming them are spoken (VOICE-021). The one drawing may be a running visualization (DRW-009) of about 8 steps,
+one scene, short captions. A follow-up about the drawing already on screen refers to its parts (or, for an
+animation, a step with `[#@k]`) instead of drawing again. [model]
 
 **VOICE-088 — Uses what it knows about the student.** The tutor's notes on the student (VOICE-083) and the weak
 topics / error log from the student's progress file are given with every spoken question; when the notes show

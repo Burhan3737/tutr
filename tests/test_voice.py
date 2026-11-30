@@ -81,6 +81,11 @@ def test_voice_prompt(tmp):
           and T.MEMORY_TITLE not in p, p)
     real = T.voice_prompt(cdir, "[S&D-2 s3]", "q")         # the real file: every placeholder is filled
     check("voice_prompt.md: no placeholder left", not re.search(r"\{(where|question|memory|mistakes)\}", real))
+    check("voice_prompt.md: a running visualization may be its one drawing", "```anim" in real and "[#@k]" in real, real)
+    check("SYSTEM: running visualizations taught", "```anim" in T.SYSTEM and "state:" in T.SYSTEM and "[#@k]" in T.SYSTEM)
+    check("SYSTEM/voice_prompt: an animation's Mermaid baseline is a flowchart", "mermaid flowchart" in T.SYSTEM
+          and "mermaid flowchart" in real)
+    check("VOICED_NOTE: the voice limits", "read aloud" in T.VOICED_NOTE and "8 steps" in T.VOICED_NOTE, T.__dict__.get("VOICED_NOTE"))
 
 
 # ---------------------------------------------------------------- memory_text()
