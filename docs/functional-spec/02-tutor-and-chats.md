@@ -358,9 +358,10 @@ it. ←/→ in the player step it (never the slides). A block with no step lines
 shown with its caption, no controls. Reloaded and older chats show the last step.
 
 **DRW-011 · Live answers.** [MODEL]
-While the block streams in nothing of it shows; it goes up whole once complete. An answer written in Text mode
-plays it once from step 1 as it goes up (not under reduced motion, and not for an answer that arrived whole);
-read aloud, the voice moves it (VOICE-098). A redraw of the thread leaves a working player.
+The block's source is never shown. An answer written in Text mode builds it as it is written (DRW-015) and plays it
+once to the end (not under reduced motion, and not for an answer that arrived whole: that one rests on its last
+step); read aloud, the voice moves it (VOICE-098) and it goes up whole when the reading reaches it. A redraw of the
+thread leaves a working player.
 
 **DRW-012 · Pointing at a step.** [MODEL]
 A sentence ending with `[#@k]` refers to step k: tapping its paragraph puts the answer's last animation at step k
@@ -372,6 +373,12 @@ A change that can't be read, or that names a part its scene's drawing doesn't ha
 hub's log; its step and caption stay (so later steps keep their numbers) and the rest plays. A line that is not a
 step at all is left out and reported. A scene whose drawing can't be shown shows "This drawing couldn't be shown."; a
 block with no usable scene shows "Couldn't draw this animation; here is its source." and the source.
+
+**DRW-015 · Built in front of the student.** [MODEL]
+While a Text-mode answer writes its animation, "Drawing the animation…" shows until the first drawing starts; each
+scene's SVG drawing then goes up a part at a time as it is written (pen-drawn, as DRW-005), a Mermaid one once it is
+complete; each step shows as soon as its line is complete ("Step k / …", its caption), one at a time at the reading
+pace. When the block is complete the controls appear and it plays on from the step it reached, never from the start.
 
 **DRW-014 · Printing an animation.**
 Printed, each scene shows at its last step with its captions as a numbered list under it; no controls.

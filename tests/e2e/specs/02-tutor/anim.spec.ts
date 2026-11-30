@@ -211,7 +211,7 @@ test.describe('Running visualizations: live answers', () => {
   const lines = DFS.split('\n');
   const streamed = ['Intro text.\n\n' + lines.slice(0, 5).join('\n') + '\n', ...lines.slice(5).map((l) => l + '\n'), '\nAfter the animation.'];
 
-  test('DRW-011 while the block streams nothing half-drawn shows; it goes up whole and auto-plays once', async ({ page, hub }) => {
+  test('DRW-011 while the block streams no source shows; it plays once to the end', async ({ page, hub }) => {
     await hub.script([rule('^chat:ask$', { text: streamed.join(''), chunks: streamed, chunk_delay_ms: 400 })]);
     await openPanel(page);
     await ask(page, 'Show me');
@@ -352,3 +352,54 @@ test.describe('Running visualizations: review fixes', () => {
   });
 });
 
+// ---------------------------------------------------------------- built in front of the student
+
+test.describe('Running visualizations: built as it is written', () => {
+  const lines = DFS.split('\n');
+  const svgParts = lines[4].split(/(?=<g |<line |<text id|<\/svg>)/);           // the baseline, a part per chunk
+  const chunks = ['Intro.\n\n' + lines.slice(0, 4).join('\n') + '\n', ...svgParts.map((x) => x + '\n'),
+    ...lines.slice(5).map((l) => l + '\n'), '\nAfter the animation.'];
+  const live = (page: Page) => page.locator('#thread .ans.live');                // locator: markup hook
+
+  test('DRW-015 the drawing goes up part by part while the block is written, never as source', async ({ page, hub }) => {
+    await hub.script([rule('^chat:ask$', { text: chunks.join(''), chunks, chunk_delay_ms: 700 })]);
+    await openPanel(page);
+    await ask(page, 'Show me');
+    const circles = live(page).locator('.anim-box svg circle');
+    await expect(circles.first()).toBeAttached({ timeout: 15_000 });
+    const n = await circles.count();
+    expect(n).toBeLessThan(3);                                                    // (not all of it yet)
+    await expect(circles).toHaveCount(3, { timeout: 15_000 });
+    await expect(live(page)).toHaveCount(1);                                      // still being written
+    for (let i = 0; i < 4; i++) {
+      const shown = await page.locator('#thread').innerText();
+      expect(shown).not.toContain('scene:');
+      expect(shown).not.toContain('step:');
+      expect(shown).not.toContain('<svg');
+      await page.waitForTimeout(300);
+    }
+  });
+
+  test('DRW-015 each step shows as it is written, then it plays on to the end without starting over', async ({ page, hub }) => {
+    await hub.script([rule('^chat:ask$', { text: chunks.join(''), chunks, chunk_delay_ms: 700 })]);
+    await openPanel(page);
+    await page.evaluate(() => {
+      const w = window as any;
+      w.__seen = [];
+      new MutationObserver(() => {
+        const t = document.querySelector('#thread .anim-count')?.textContent || '';
+        const k = t.match(/Step (\d+)/)?.[1];
+        const row = k && `${k}|${!!document.querySelector('#thread .ans.live')}`;
+        if (row && w.__seen[w.__seen.length - 1] !== row) w.__seen.push(row);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await ask(page, 'Show me');
+    await settled(page);
+    await expect(counter(page)).toHaveText('Step 7 / 7', { timeout: 40_000 });
+    await expect(ctl(page, 'Play')).toBeVisible();
+    const seen: string[] = await page.evaluate(() => (window as any).__seen);
+    const steps = seen.map((r) => Number(r.split('|')[0]));
+    expect(seen.some((r) => r.endsWith('|true') && Number(r.split('|')[0]) >= 2), JSON.stringify(seen)).toBe(true);   // steps shown while written
+    expect(steps, JSON.stringify(seen)).toEqual([...steps].sort((a, b) => a - b));                                    // never back to the start
+  });
+});

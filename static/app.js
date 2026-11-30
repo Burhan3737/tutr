@@ -2096,9 +2096,13 @@ function answerView(course, { paced = false } = {}) {
             open.el = done.appendChild(h("div", { class: "ans-fig" }, open.fig));
             drawn = liveDrawings(done).then(cues);
           }
+        } else if (ANIM_FENCE.test(block) && (all || !paced)) {     // a running visualization: built as it is written
+          if (!open) { open = { anim: animLive(got) }; open.el = done.appendChild(h("div", { class: "ans-fig" }, open.anim.box)); }
+          if (nl > 0) open.anim.feed(block.slice(nl + 1));
         } else if (/mermaid/.test(block.slice(0, nl < 0 ? 20 : nl))) loadMermaid().catch(() => {});   // it loads meanwhile
         if (final) {           // never closed: what was drawn of it stays, otherwise its source is text
-          if (isDraw && open && open.count) figs.push({ el: open.el, end: acc.length });
+          if (isDraw && open && open.anim) { open.anim.finish(); figs.push({ el: open.el, end: acc.length }); }
+          else if (isDraw && open && open.count) figs.push({ el: open.el, end: acc.length });
           else if (isDraw) { open?.el?.remove(); write(block); }
           open = null;
           taken = acc.length;
@@ -2108,6 +2112,18 @@ function answerView(course, { paced = false } = {}) {
       const end = 1 + close.index + close[0].length, src = block.slice(0, end);
       if (!isDraw) { write(src); taken += end; continue; }       // a code block is text
       taken += end;
+      if (open && open.anim) {        // the running visualization built so far gives way to its player, at the same step
+        const at = open.anim.finish(), fig = h("div", { class: "ans-fig" }, ...renderMd(src, course).childNodes);
+        fresh = fresh.filter((n) => !open.el.contains(n));
+        open.el.replaceWith(fig);
+        const a = animOf($(".anim-box", fig));
+        if (a && stillMotion()) a.go(a.steps);
+        else if (a) { a.go(Math.max(1, at)); if (at < a.steps) a.play(); }     // (plays on from there, not from the start)
+        open = null;
+        figs.push({ el: fig, end: taken });
+        drawn = liveDrawings(done).then(cues);
+        continue;
+      }
       let el = open && open.el;
       if (el) open.feed(block.slice(nl + 1, 1 + close.index), got);
       // Nothing streamed (no viewBox, or it arrived whole), or a piece it couldn't read: drawn whole.

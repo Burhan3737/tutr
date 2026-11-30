@@ -108,7 +108,8 @@ step: A=visited | A finished last, so it comes first.
 
 ## How it runs (decided)
 1. The tutor writes the answer once, the ```anim block inside it. Streamed and saved like any answer.
-2. While streaming, an open ```anim block shows nothing yet (as an open Mermaid block today); it goes up whole once
+2. (Superseded after the user tried it: the animation is now built in front of the student as it streams; see
+   DRW-015 in the functional spec.) Originally: while streaming, an open ```anim block shows nothing yet (as an open Mermaid block today); it goes up whole once
    its closing fence arrives. (My call, revised while planning: drawing the baseline element by element as it
    streams would mean teaching `svgStream` to stop at the first step line for little gain, since the steps can't
    play until the block is complete anyway. A later improvement if wanted.)

@@ -154,6 +154,7 @@ function frameAt(p, k) {
 
 const ANIM_COLOR = { visited: 1, done: 4, good: 2, bad: 0 };       // index into the theme's VIS_COLORS
 const animPace = (caption) => Math.min(4000, 1200 + 40 * String(caption || "").length);
+const animStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const animCaption = (c) => String(c || "").replace(/[ \t]?\[#(?:[A-Za-z][\w-]{0,40}|@\d{1,3})\]/g, "");    // (cues never show)
 
 function animBox(src) {
@@ -370,6 +371,82 @@ function animOf(box) {
     });
   }
   return api;
+}
+
+// ---------------------------------------------------------------- built as it is written
+// While its block is still streaming in (a Text-mode answer), the animation is built in front of the student: each
+// scene's SVG baseline goes up a part at a time as its elements close (svgStream, app.js: pen-drawn through got), a
+// Mermaid baseline once it is complete, and each step shows as soon as its line is whole, held to the reading pace.
+// feed(body so far: the block after its opening fence line); finish() stops it and returns the step it got to, for
+// the real player (animOf) that takes its place once the block is complete.
+function animLive(got) {
+  const box = animEl("div", { class: "diagram anim-box anim-live" });
+  box.dataset.ready = "1";            // (built here, not a placeholder: the observer leaves it alone)
+  animColors(box);
+  const head = animEl("div"), stage = animEl("div", { class: "anim-stage" }), wait = visNote("Drawing the animation…");
+  const cap = animEl("p", { class: "anim-cap", "aria-live": "polite" }), count = animEl("span", { class: "anim-count" });
+  box.append(head, stage, wait, cap, animEl("div", { class: "anim-ctl" }, count));
+  const streams = [], views = [];
+  let p = null, steps = [], shown = 0, ready = 0, timer = 0, headKey = "", parts = 0, done = false;
+  const show = (k) => {
+    shown = k;
+    const f = frameAt(p, k);
+    views.forEach((v, i) => v && v.classList.toggle("on", i === f.scene));
+    if (views[f.scene]) animApply(views[f.scene], f);
+    cap.textContent = animCaption(steps[k - 1].caption);
+    count.textContent = `Step ${k} / …`;
+  };
+  // One step at a time, each held for its caption's reading time (under reduced motion: straight to the newest).
+  const advance = () => {
+    if (done || timer || shown >= ready) return;
+    if (animStill()) { show(ready); return; }
+    show(shown + 1);
+    timer = setTimeout(() => { timer = 0; advance(); }, animPace(steps[shown - 1].caption));
+  };
+  const feed = (body) => {
+    if (done) return;
+    const whole = body.slice(0, body.lastIndexOf("\n") + 1);
+    p = parseAnim(whole);
+    const key = JSON.stringify([p.title, p.key]);
+    if (key !== headKey) {
+      headKey = key;
+      head.replaceChildren(...(p.title ? [animEl("p", { class: "anim-title" }, p.title)] : []),
+        ...(p.key.length ? [animEl("p", { class: "anim-key" }, ...p.key.map((k) => animEl("span", { class: `anim-k anim-s-${k.state}` }, animEl("i"), k.meaning)))] : []));
+    }
+    // Each scene's baseline as written so far (its last line may be half there), and whether it is complete.
+    const raw = [];
+    let cur = null;
+    for (const line of body.split("\n")) {
+      const m = line.trim().match(/^(title|key|scene|start|step|state):/);
+      if (m && m[1] === "scene") { cur = { text: [], whole: false }; raw.push(cur); }
+      else if (m && cur) cur.whole = true;
+      else if (cur && !cur.whole) cur.text.push(line);
+    }
+    const put = (n) => { parts++; got(n); };
+    raw.forEach((r, i) => {
+      // (p.scenes lines up with raw: only the last scene can still be without a drawing, and parseAnim drops it)
+      const src = r.text.join("\n").trim(), sc = p.scenes[i];
+      if (views[i]) { if (streams[i] && !streams[i].off) streams[i].feed(src, put); return; }     // more of its parts
+      if (!src) return;
+      if (/^<svg[\s>]/i.test(src)) {
+        const s = streams[i] || (streams[i] = svgStream());
+        if (s.feed(src, put)) {
+          s.root.setAttribute("class", "anim-svg");      // (an animation's own parts, not the answer's cue parts)
+          views[i] = animEl("div", { class: "anim-scene" }, s.root);
+        } else if (s.off && r.whole && sc) views[i] = animSceneView(sc);     // (can't go up a part at a time: whole)
+      } else if (r.whole && sc) views[i] = animSceneView(sc);                // Mermaid: once its source is complete
+      if (!views[i]) return;
+      stage.append(views[i]);
+      wait.remove();
+      if (!shown && i === 0) views[i].classList.add("on");        // (the first scene shows as it is drawn)
+    });
+    // The steps whose lines are whole, in scenes whose baseline is complete and up.
+    steps = animSteps(p);
+    ready = 0;
+    while (ready < steps.length && raw[steps[ready].scene] && raw[steps[ready].scene].whole && views[steps[ready].scene]) ready++;
+    advance();
+  };
+  return { box, feed, get count() { return parts; }, finish() { done = true; clearTimeout(timer); timer = 0; return shown; } };
 }
 
 // Build any player as soon as its box lands on the page (answers, reloaded chats, the print view).
