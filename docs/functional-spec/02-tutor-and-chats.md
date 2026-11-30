@@ -295,7 +295,7 @@ linked; tags of other courses are not linked.
 Web links open in a new tab; a link whose text is its own URL shows just the host name (without "www.").
 
 **REN-007 · Never-shown markup.** [MODEL]
-Drawing cues `[#id]` and spoken-only lines `[say: …]` (a line of its own) are never shown, copied or printed;
+Drawing cues `[#id]`, step cues `[#@k]` (DRW-012) and spoken-only lines `[say: …]` (a line of its own) are never shown, copied or printed;
 inside a code block they are left as written.
 
 **DRW-001 · Mermaid diagrams.** [MODEL]
@@ -339,6 +339,42 @@ the answer clears the highlight. Only one answer's drawing is highlighted at a t
 **DRW-008 · Drawing failures are reported.**
 A drawing that fails to render is reported to the hub's log (what failed and its source), without bothering the
 student beyond the in-place note.
+
+**DRW-009 · Running visualizations (```anim).** [MODEL]
+An ```anim block is one drawing that changes step by step. Lines: optional `title:` and `key: state=meaning, …`
+(a legend); `scene: name | caption` starts a scene, followed by its baseline drawing (SVG if it begins with `<svg`,
+otherwise Mermaid); optional `start: changes` (made before the scene shows); then `step: changes | caption` lines,
+or `state: changes | caption` (the same, but back to the baseline first). Changes, separated by `;`: `id=state`
+(visited, done, good, bad, muted, none: a colour from the theme that stays until changed), `id.text="…"`, `+id`,
+`-id` (show, hide). Steps count from 1 across the animation, each scene's caption being a step of its own; step k
+is its scene's baseline with every change of that scene up to k. The parts a step changes (and any `[#id]` in its
+caption) are lit for that step only.
+
+**DRW-010 · The player.**
+The block shows as a player resting on its last step: title, legend, the scene of the step shown, its caption,
+and Step back / Play / Step forward, a Step slider and "Step k / N". Play runs a step at a time (about 1.2 s plus a
+little per caption word, at most 4 s) to the end, starting again from step 1 when it rests on the last; Pause stops
+it. ←/→ in the player step it (never the slides). A block with no step lines is a still drawing: every scene
+shown with its caption, no controls. Reloaded and older chats show the last step.
+
+**DRW-011 · Live answers.** [MODEL]
+While the block streams in nothing of it shows; it goes up whole once complete. An answer written in Text mode
+plays it once from step 1 as it goes up (not under reduced motion, and not for an answer that arrived whole);
+read aloud, the voice moves it (VOICE-098). A redraw of the thread leaves a working player.
+
+**DRW-012 · Pointing at a step.** [MODEL]
+A sentence ending with `[#@k]` refers to step k: tapping its paragraph puts the answer's last animation at step k
+(scrolled into view), or, in an answer without one, the nearest animation above it in the chat. Read aloud, the
+animation goes to step k as that sentence is said (VOICE-100).
+
+**DRW-013 · Animation failures.**
+A change that can't be read, or that names a part its scene's drawing doesn't have, is left out and reported to the
+hub's log; its step and caption stay (so later steps keep their numbers) and the rest plays. A line that is not a
+step at all is left out and reported. A scene whose drawing can't be shown shows "This drawing couldn't be shown."; a
+block with no usable scene shows "Couldn't draw this animation; here is its source." and the source.
+
+**DRW-014 · Printing an animation.**
+Printed, each scene shows at its last step with its captions as a numbered list under it; no controls.
 
 ---
 

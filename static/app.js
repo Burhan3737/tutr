@@ -93,9 +93,14 @@ const STEPS = [["review", "Review"], ["new", "New slides"], ["practise", "Practi
 
 // ------------------------------------------------------------ markdown + math
 
-// A cue in an answer, [#left]: lights up that part of the answer's drawing. Never shown as text.
-const CUE = /\[#([A-Za-z][\w-]{0,40})\]/g;
-const uncue = (t) => String(t || "").replace(/[ \t]?\[#[A-Za-z][\w-]{0,40}\]/g, "");
+// A cue in an answer, [#left]: lights up that part of the answer's drawing; [#@3]: puts its running visualization
+// (anim.js) at step 3. Never shown as text.
+const CUE_ID = "(?:[A-Za-z][\\w-]{0,40}|@\\d{1,3})";
+const CUE = new RegExp(`\\[#(${CUE_ID})\\]`, "g");
+const CUE_ANY = new RegExp(`[ \\t]?\\[#${CUE_ID}\\]`, "g");
+const uncue = (t) => String(t || "").replace(CUE_ANY, "");
+const CUE_ONLY = new RegExp(`^([ \\t]*\\[#${CUE_ID}\\])*[ \\t]*$`);         // nothing but cues
+const CUE_LEAD = new RegExp(`^(\\[#${CUE_ID}\\][ \\t]*)*`);                  // the cues a line goes on with
 
 // A spoken line, [say: …], on its own line before a table, formula, working, code block or drawing: what the voice
 // says in its place. Never shown, copied or printed; inside a code fence it is code and stays as written.
@@ -103,7 +108,7 @@ const SAY = /^[ \t]*\[say:[ \t]*([^\]\n]{1,400})\][ \t]*$/gm;
 const SAY_OR_FENCE = new RegExp(`(\`\`\`|~~~)[\\s\\S]*?(?:\\1|(?![\\s\\S]))|${SAY.source}(?:\\r?\\n|(?![\\s\\S]))`, "gm");
 const unsay = (t) => String(t || "").replace(SAY_OR_FENCE, (m, fence) => (fence ? m : ""));
 // Text still streaming in, without the half cue or half spoken line at its end (final: only a spoken line's half).
-const halfCut = (t, final = false) => (final ? t : t.replace(/\[(#[\w-]*)?$/, "")).replace(/(^|\n)[ \t]*\[(?:say:[^\]\n]*|s|sa|say)$/, "$1");
+const halfCut = (t, final = false) => (final ? t : t.replace(/\[(#[\w@-]*)?$/, "")).replace(/(^|\n)[ \t]*\[(?:say:[^\]\n]*|s|sa|say)$/, "$1");
 
 function renderMd(md, courseId) {
   const code = [], math = [];
@@ -2035,7 +2040,8 @@ function viewSwitch() {
 // block rendered from [start, end) glows whole; glow(null): none.
 // Cues: a part named by a cue already seen in the stream when it is drawn waits, hidden, until that cue's text is
 // revealed; a part drawn before any cue names it stays shown. The latest revealed cued sentence lights its parts.
-const DRAWING = /^ {0,3}(```|~~~)\s*(mermaid|svg|plot)\b/;
+const DRAWING = /^ {0,3}(```|~~~)\s*(mermaid|svg|plot|anim)\b/;
+const ANIM_FENCE = /^ {0,3}(```|~~~)[ \t]*anim\b/, ANIM_FENCES = /^ {0,3}(```|~~~)[ \t]*anim\b/gm;
 function answerView(course, { paced = false } = {}) {
   const done = h("div"), tail = h("div");      // (done: the text and drawings written; tail: the text after, still coming)
   const root = h("div", { class: "ans live" }, h("div", { class: "msg-a", onclick: (e) => tapCues(e, root) }, done, tail));
@@ -2111,6 +2117,12 @@ function answerView(course, { paced = false } = {}) {
         el = fig;
         drawn = liveDrawings(done).then(cues);       // (inlines the svg at once; Mermaid draws later)
         $$(".cue-svg", fig).forEach((s) => [...s.children].forEach((n) => { if (n.localName !== "defs") got(n); }));
+        // A running visualization: read aloud, the voice moves it (speaker); written, it plays once as it goes up.
+        for (const box of $$(".anim-box", fig)) {
+          const a = animOf(box);
+          // (paced, once all shows: the reading is over or never reached it, so it keeps its last step)
+          if (a && paced) { if (!all) a.go(1); } else if (a && live && !stillMotion()) a.play({ from0: true });
+        }
       }
       open = null;
       figs.push({ el, end: taken });
@@ -2148,6 +2160,7 @@ function answerView(course, { paced = false } = {}) {
         ids.forEach((id) => st.shown.add(id));
       }
     }
+    if (paced) stepCues(root, st.on);       // (read aloud, a [#@k] puts the animation at step k as it is said)
     applyCues(root);
   };
   const view = {
@@ -2195,6 +2208,7 @@ function answerView(course, { paced = false } = {}) {
 // ▶ Play on a finished answer: nothing is hidden or written again; the sentence being said glows and the drawing
 // parts it names light up, in this answer only. Same shape as answerView's handle.
 function playView(root, m) {
+  root.__step = null;          // (a fresh reading: each step cue moves its animation again)
   const body = $(".msg-a", root);
   if (body) fromMd(body, m.text, 0);
   inlineDrawings(root);
@@ -2206,6 +2220,7 @@ function playView(root, m) {
     revealTo: (i) => {
       st.on = [];
       for (const p of cueSplit(m.text.slice(0, i))) if (p.cues.length) st.on = p.cues;
+      stepCues(root, st.on);
       if (root.cue === st) applyCues(root);
       return Promise.resolve();
     },
@@ -2409,7 +2424,7 @@ function cueMd(md, course, at = 0) {
     let el = null, o = -1;
     for (const [k, e] of snts) if (k <= c && k > o) { o = k; el = e; }
     // (a cue a sentence opens with sits before its mark, on the same line: it is that sentence's)
-    const next = snts.find(([k]) => k > c && /^([ \t]*\[#[A-Za-z][\w-]{0,40}\])*[ \t]*$/.test(md.slice(c - at, k - at)));
+    const next = snts.find(([k]) => k > c && CUE_ONLY.test(md.slice(c - at, k - at)));
     if (next) el = next[1];
     const blk = (el || box).closest("p, li, h1, h2, h3, h4, h5, h6, td, th, blockquote, dd") || $("p, li, h1, h2, h3, h4, h5, h6, td, th, blockquote, dd", box);
     if (blk && box.contains(blk)) blk.dataset.cues = `${blk.dataset.cues || ""} ${m[1]}`.trim();
@@ -2421,7 +2436,7 @@ function cueMd(md, course, at = 0) {
 const CUE_BLOCK = "p, li, h1, h2, h3, h4, h5, h6, td, th, blockquote, dd";
 function cueBlocks(md, course, box) {
   const ids = [];
-  const marked = renderMd(md.replace(/[ \t]?\[#([A-Za-z][\w-]{0,40})\]/g, (_, id) => `\uE000${ids.push(id) - 1}\uE001`), course);
+  const marked = renderMd(md.replace(new RegExp(`[ \\t]?\\[#(${CUE_ID})\\]`, "g"), (_, id) => `\uE000${ids.push(id) - 1}\uE001`), course);
   const from = $$(CUE_BLOCK, marked), to = $$(CUE_BLOCK, box);
   const walk = document.createTreeWalker(marked, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) for (const m of walk.currentNode.nodeValue.matchAll(/\uE000(\d+)\uE001/g)) {
@@ -2484,7 +2499,7 @@ function markSentences(md, at, linesOnly = false) {
       const pre = line.match(/^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+(?:\[[ xX]\]\s+)?|#{1,6}\s+|>\s?|\|\s*)*/)[0].length;
       const spots = [];
       const add = (i) => {
-        i += line.slice(i).match(/^(\[#[A-Za-z][\w-]{0,40}\][ \t]*)*/)[0].length;   // after a cue (it goes with the space before it)
+        i += line.slice(i).match(CUE_LEAD)[0].length;   // after a cue (it goes with the space before it)
         i += line.slice(i).match(/^[*_~]*/)[0].length;          // inside an emphasis opener, not before it
         const g = pos + i;
         if (i >= line.length || /\s/.test(line[i]) || (prot[g] && prot[g] === prot[g - 1])
@@ -2636,13 +2651,15 @@ function printChat(chat, deck) {
     if (m.role === "q") root.append(h("p", { class: "print-q" }, h("b", {}, "You"), m.slide ? ` (${[msgDeck(m, chat), `slide ${m.slide}`].filter(Boolean).join(" ")})` : "", ": ", m.text));
     else { const b = renderMd(m.text, courseId); b.className = "print-a"; $$("details", b).forEach((x) => { x.open = true; }); root.append(b); }
   }
+  // A running visualization prints as each scene's last step, with its captions (anim.js).
+  const anims = $$(".anim-box", root).map((box) => { const r = animPrint(box.dataset.src || ""); box.replaceWith(r.el); return r.ready; });
   $("#print-root")?.remove();
   document.body.append(root);
   document.body.classList.add("printing");
   const done = () => { document.body.classList.remove("printing"); root.remove(); };
   window.addEventListener("afterprint", done, { once: true });
   // Diagrams are drawn asynchronously; wait for them so they appear in the PDF.
-  setTimeout(() => drawMermaid().finally(() => setTimeout(() => window.print(), 80)), 80);
+  setTimeout(() => Promise.all([drawMermaid(), ...anims]).finally(() => setTimeout(() => window.print(), 80)), 80);
 }
 
 function metaText(m) {
@@ -2971,7 +2988,7 @@ function cueParts(c) {
     if (!el.closest("defs, marker, symbol, clipPath, mask, pattern")) add(el.id.replace(/^tsvg\d+-/, ""), el);
   }));
   const edges = [];
-  $$(".mermaid-box svg", c).forEach((mm) => {
+  $$(".mermaid-box svg", c).filter((mm) => !mm.closest(".anim-box")).forEach((mm) => {     // (an animation's parts are its own)
     mm.querySelectorAll("g.node[id]").forEach((el) => { const m = el.id.match(/^flowchart-(.+)-\d+$/); if (m) add(m[1], el); });
     mm.querySelectorAll("g.cluster[id]").forEach((el) => add(el.id, el));
     const labels = $$(".edgeLabels > .edgeLabel", mm);
@@ -3023,10 +3040,11 @@ function litOnly(root) {
 // A paragraph was tapped: the parts its cues name appear (if hidden) and light up. Cues naming no part of this
 // answer's drawing are ignored; returns how many did name one.
 function showCues(ids, root) {
+  const stepped = stepCues(root, ids, true);
   if (!root.cue || !root.cue.build) inlineDrawings(root);
   const parts = cueParts(root).parts;
   ids = ids.filter((id) => parts.has(id));
-  if (!ids.length) return 0;
+  if (!ids.length) return stepped ? 1 : 0;
   litOnly(root);
   const st = root.cue || (root.cue = { build: false, shown: new Set(), on: [] });
   ids.forEach((id) => st.shown.add(id));
@@ -3035,6 +3053,30 @@ function showCues(ids, root) {
   return ids.length;
 }
 function endCues(root) { if (root && root.cue) { root.cue = null; applyCues(root); } }
+
+// The running visualization an answer's [#@k] points at: the answer's own last one, or else the nearest one above it
+// in the thread (a follow-up about an animation already on screen).
+function animFor(root) {
+  if (!root) return null;
+  const own = $$(".anim-box", root);
+  if (own.length) return animOf(own[own.length - 1]);
+  const above = $$(".anim-box", root.closest(".thread") || document).filter((b) => root.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_PRECEDING);
+  return above.length ? animOf(above[above.length - 1]) : null;
+}
+// Step cues among ids ([#@k]): the animation goes to step k. As a sentence is said, only when the step named changes
+// (so a student who moved it meanwhile isn't pulled back by the same sentence); on a tap (force), always, scrolled
+// into view. Returns whether there was one.
+function stepCues(root, ids, force = false) {
+  const s = ids.filter((id) => id[0] === "@").pop();
+  if (!s) return false;
+  if (!force) {            // (a tap isn't remembered: a later reading's same cue must still move it)
+    if (root.__step === s) return true;
+    root.__step = s;
+  }
+  const a = animFor(root);
+  if (a) { a.pause(); a.go(+s.slice(1)); if (force) a.box.scrollIntoView({ block: "nearest" }); }
+  return true;
+}
 
 // ------------------------------------------------------------ dictation
 // 🎙 next to Ask: speak a question, and what the hub heard is typed into the box to check and edit before sending.
@@ -3405,7 +3447,8 @@ function speaker(gen, signal, view = null, asked = false) {     // asked: by ▶
     else { if (!VOICE.warned) toast(VOICE_OFF); VOICE.warned = true; }
   };
   // (draws: [start, end) is a drawing, given up to 2 s to be drawn before its line plays)
-  const sayOne = (text, start, end, whole = false, draws = false) => {      // the raw text [start, end), said as `text`
+  // (before: run just as its audio starts: a running visualization goes to the step being said)
+  const sayOne = (text, start, end, whole = false, draws = false, before = null) => {      // the raw text [start, end), said as `text`
     const audio = synth = synth.then(() => (live() && text ? fetchSpeech(text, signal) : null)).catch(() => { failed(); return null; });
     queue(async () => {
       const url = await audio;
@@ -3414,11 +3457,27 @@ function speaker(gen, signal, view = null, asked = false) {     // asked: by ▶
       else if (view) reveal(end);
       if (!url || !live()) return;
       if (view) view.glow(start, end, whole);
+      if (before) before();
       if (VOICE.state === "waiting") voiceSet("speaking");
       if (!(await playUrl(url)) && live()) { stopSpeaking(); voiceSet("blocked"); }   // the browser refused (no tap)
     });
   };
   const drawAt = (end) => queue(() => live() && Promise.race([reveal(end), new Promise((res) => setTimeout(res, 2000))]));
+  // A running visualization (an ```anim block, raw text [start, end)): each step's caption is a piece of its own, the
+  // animation put at that step as the piece starts; a step without a caption holds a moment, silent. Its player is the
+  // answer's n-th (n: the anim blocks before it), found when needed (it goes up as the reading reaches it).
+  const animGo = (start, k) => () => {
+    const n = (acc.slice(0, start).match(ANIM_FENCES) || []).length, a = view && animOf($$(".anim-box", view.root)[n]);
+    if (a) { a.pause(); a.go(k); }
+  };
+  const sayAnim = (start, end) => {
+    const body = acc.slice(start, end).replace(/^[^\n]*\n/, "").replace(/\n[ \t]*(```|~~~)[ \t]*$/, "");
+    animSteps(parseAnim(body)).forEach((s, i) => {
+      const text = speakable(s.caption), go = animGo(start, i + 1);
+      if (text) sayOne(text, start, end, true, false, go);
+      else queue(async () => { if (!live()) return; if (view) await reveal(end); go(); await new Promise((res) => setTimeout(res, 900)); });
+    });
+  };
   const say = (chunk, at) => {      // a piece per cued sentence (so a cue lands as it is said); none over 1000 characters
     for (const { text: part } of cueSplit(chunk)) {
       const end = at + part.length, full = speakable(part);
@@ -3454,7 +3513,9 @@ function speaker(gen, signal, view = null, asked = false) {     // asked: by ▶
           // (a drawing the answer opens with waits, as before, for the text after it to begin: the cues streamed by
           // then decide which of its parts wait for their sentence)
           if (draws && first && !final && !/\S[\s\S]*?(?:[.!?](?=["')\]]*\s)|\n)/.test(acc.slice(end))) return;
-          sayOne(speakable(said[1]), start, end, true, draws);
+          const anim = ANIM_FENCE.test(acc.slice(start, end));      // (a running visualization: its line introduces it)
+          sayOne(speakable(said[1]), start, end, true, draws, anim ? animGo(start, 1) : null);
+          if (anim) sayAnim(start, end);
           taken = end;
           first = false;
           continue;
@@ -3477,8 +3538,10 @@ function speaker(gen, signal, view = null, asked = false) {     // asked: by ▶
           if (final) taken = acc.length;
           return;
         }
+        const from = taken;
         taken += close + 3;
         if (view && !first) drawAt(taken);     // (one the answer opens with goes up with the first piece said)
+        if (ANIM_FENCE.test(rest)) { sayAnim(from, taken); first = false; }
         continue;
       }
       // (a piece ends where a drawing, a spoken line or a block said as one line starts)
@@ -3550,7 +3613,7 @@ const FALLBACK = { table: "Have a look at the table.", math: "The formula's on s
 function visualFallback(md) {
   const line = (k) => `\n${FALLBACK[k]}\n`;
   const lines = String(md)
-    .replace(/(```|~~~)[ \t]*(\w*)[\s\S]*?(?:\1|$)/g, (_, f, lang) => (/^(mermaid|svg|plot)$/.test(lang) ? " " : line("code")))
+    .replace(/(```|~~~)[ \t]*(\w*)[\s\S]*?(?:\1|$)/g, (_, f, lang) => (/^(mermaid|svg|plot|anim)$/.test(lang) ? " " : line("code")))
     .replace(/(?:^[ \t]*\|[^\n]*(?:\n|(?![\s\S])))+/gm, line("table"))      // (before $$: a cell may hold one)
     .replace(/\$\$[\s\S]+?\$\$/g, line("math"))
     .split("\n"), out = [];
@@ -3623,15 +3686,26 @@ function playUrl(url) {
 
 // The speech has ended, or Stop / a new question / leaving cut it short: queued pieces drop out, and the answer it
 // was reading shows whole, with nothing glowing.
+// The student takes hold of a running visualization being read: the reading stops and leaves it to them.
+window.onAnimTouch = (box) => {
+  if (!VOICE.view || !VOICE.view.root || !VOICE.view.root.contains(box)) return;
+  box.__keep = true;
+  stopSpeaking();
+};
 function stopSpeaking() {
   VOICE.ctrl?.abort();
   VOICE.ctrl = null;
   VOICE.gen++;
   if (VOICE.el && !VOICE.el.paused) VOICE.el.pause();
-  const done = VOICE.done;
+  const done = VOICE.done, root = VOICE.view && VOICE.view.root;
+  // (found first: done() may hand the answer's drawings over to the finished answer)
+  const anims = root ? $$(".anim-box", root) : [];
   VOICE.done = null;
   VOICE.view = null;
   done?.();
+  // Its running visualizations show their last step (one the student just took hold of stays where they put it).
+  if (root) root.__step = null;
+  for (const b of anims) { if (b.__keep) delete b.__keep; else animOf(b)?.end(); }
   $$(".spoken").forEach((el) => el.classList.remove("spoken"));
   voiceSet("idle");
 }

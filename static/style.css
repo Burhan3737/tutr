@@ -588,6 +588,47 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 .ans .mermaid-box .cue-on :is(rect, circle, ellipse, polygon, path) { stroke: var(--bk-ink) !important; stroke-width: 2.5px !important; }
 .ans .mermaid-box .cue-part, .ans .flowchart-link, .ans .edgeLabel { transition: opacity .22s var(--bloom); }
 .ans [data-cues] { cursor: pointer; }
+/* A running visualization (anim.js): one scene shown at a time (the others keep their size, unseen, so Mermaid can
+   measure them), a caption under it and the controls. State colours come from the theme's palette (--anim-*). */
+:is(.anim-box, .anim-printed) { --anim-muted: var(--ink-2); }
+.anim-print ol { text-align: left; margin: 6px 0 0; font-size: 13px; }
+.anim-title { margin: 0 0 6px; font-weight: 640; font-size: 14px; }
+.anim-key { margin: 0 0 8px; font-size: 12px; color: var(--ink-2); display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.anim-k i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; background: var(--anim-c, var(--ink-2)); }
+.anim-stage { position: relative; }
+.anim-scene { visibility: hidden; position: absolute; inset: 0 0 auto 0; }
+.anim-scene.on { visibility: visible; position: relative; }
+.anim-all .anim-scene { position: relative; }
+/* The tutor draws dark ink on white: an animation keeps its own ink, and at night its stage is lit pale (as a drawing
+   shown as an image is), so its states use the light palette (anim.js). */
+.anim-svg { display: block; margin: 0 auto; color: #1E1B16; overflow: visible; }
+.anim-svg text { font-family: var(--f); }
+:root[data-mode="dark"] .anim-stage { background: #E9E3D6; border-radius: 3px; padding: 6px 0; }
+/* Mermaid draws for the night theme (pale ink, dark boxes): on the pale stage its diagrams take day ink instead. */
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box :is(.nodeLabel, .edgeLabel, .label) { color: #1E1B16 !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box text { fill: #1E1B16 !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box g.node:not([class*="anim-s-"]) :is(rect, polygon, circle, ellipse, path) {
+  fill: #fff !important; stroke: #1E1B16 !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box :is(.flowchart-link, .edgePath path) { stroke: #4A4238 !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box marker path { fill: #4A4238 !important; stroke: #4A4238 !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box .edgeLabel { background: #E9E3D6 !important; }
+.anim-s-visited { --anim-c: var(--anim-visited); } .anim-s-done { --anim-c: var(--anim-done); }
+.anim-s-good { --anim-c: var(--anim-good); } .anim-s-bad { --anim-c: var(--anim-bad); } .anim-s-muted { --anim-c: var(--anim-muted); }
+:is(.anim-box, .anim-printed) :is(.anim-s-visited, .anim-s-done, .anim-s-good, .anim-s-bad):is(rect, circle, ellipse, polygon),
+:is(.anim-box, .anim-printed) :is(.anim-s-visited, .anim-s-done, .anim-s-good, .anim-s-bad) :is(rect, circle, ellipse, polygon) {
+  fill: color-mix(in srgb, var(--anim-c) 28%, #fff) !important; stroke: var(--anim-c) !important; stroke-width: 2px; }
+:is(.anim-box, .anim-printed) :is(.anim-s-visited, .anim-s-done, .anim-s-good, .anim-s-bad):is(line, path, polyline),
+:is(.anim-box, .anim-printed) svg.anim-svg :is(.anim-s-visited, .anim-s-done, .anim-s-good, .anim-s-bad) :is(line, path, polyline) { stroke: var(--anim-c) !important; stroke-width: 2.5px; }
+:is(.anim-box, .anim-printed) .anim-s-muted { opacity: .35; }
+:is(.anim-box, .anim-printed) .anim-hide { opacity: 0; }
+:is(.anim-box, .anim-printed) .anim-on { filter: drop-shadow(0 0 2px var(--window-lit)) drop-shadow(0 0 6px var(--anim-c, var(--bk-ink))); }
+:is(.anim-box, .anim-printed) .anim-on :is(rect, circle, ellipse, polygon), :is(.anim-box, .anim-printed) .anim-on:is(rect, circle, ellipse, polygon, line, path) { stroke-width: 3px !important; }
+:is(.anim-box, .anim-printed) :is(rect, circle, ellipse, polygon, line, path, text, g) { transition: fill .25s var(--bloom), stroke .25s var(--bloom), opacity .25s var(--bloom), filter .25s var(--bloom); }
+.anim-cap { margin: 8px 0 4px; font-size: 14px; min-height: 1.4em; }
+.anim-ctl { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.anim-ctl input[type="range"] { flex: 1; max-width: 220px; }
+.anim-count { font-size: 12px; color: var(--ink-2); min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .anim-box * { transition: none !important; } }
 /* Safari may skip filters on SVG groups: unlit parts there take amber lines instead. */
 @supports (-webkit-hyphens: none) and (not (-moz-appearance: none)) {
   .ans.cueing .cue-svg :is(line, path, polyline, polygon, rect, circle, ellipse):not(.cue-on):not(.cue-on *) { stroke: var(--amber-line); }

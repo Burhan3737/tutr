@@ -39,6 +39,8 @@ function enhanceVisuals(root, openFence = false) {
         pre.replaceWith(plotFigure(src));
       } else if (lang === "sheet") {
         pre.replaceWith(sheetFigure(src));
+      } else if (lang === "anim") {
+        pre.replaceWith(animBox(src));      // a running visualization: its player is built on the page (anim.js)
       }
     } catch (e) {
       pre.before(visNote(`Couldn't draw this (${e.message}); here is its source.`));

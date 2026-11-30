@@ -169,6 +169,17 @@ shows "■ Stop" and still stops it.
 **VOICE-032 — ▶ Play when voice fails** shows "Voice isn't available right now." every time it fails (unlike the
 once-only message of VOICE-016), and the control returns to "▶ Play".
 
+**VOICE-098 — Running visualizations are narrated step by step.** Read aloud (Voice mode or ▶ Play), an
+```anim block (DRW-009) is not read out: its spoken line, if any, is said with the animation at step 1, then each
+step's caption is said with the animation put at that step as it starts; a step without a caption holds a moment.
+
+**VOICE-099 — The reading ending leaves the last step.** When the reading ends — finished, ■ Stop, or anything in
+VOICE-025 — the animation shows its last step. Touching the player while it is being read stops the reading and
+leaves the player where the student put it.
+
+**VOICE-100 — ▶ Play replays it.** ▶ Play on a finished answer plays its animation again from step 1 with the
+captions; a sentence ending with `[#@k]` (DRW-012) puts it at step k as it is said.
+
 ## 5. What is said (spoken text rules)
 
 The tutor writes Markdown with maths, tables and drawings; what is spoken is a speakable version of it.
