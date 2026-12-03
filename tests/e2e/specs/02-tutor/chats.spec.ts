@@ -79,7 +79,7 @@ test.describe('creating and keeping chats', () => {
 
   test('CHAT-003 a new chat is named after its first question', async ({ page, hub, api }) => {
     await openPanel(page);
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await settled(page);
     expect(onlyChat(hub).title).toBe('Explain simply · s2');
     // the bar may show the short form until the chat is next loaded; after a reload it has the full name
@@ -89,11 +89,13 @@ test.describe('creating and keeping chats', () => {
     await expect(chatBar(page)).toContainText('Explain simply · s2');
     // whole deck
     await newChatBtn(page).click();
+    await expect(page.locator('.panel-actions')).toBeVisible(); // locator: markup hook (an empty chat shows the mode grid)
     await scope(page, 'Whole deck');
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await settled(page);
     // typed words: first 70 characters
     await newChatBtn(page).click();
+    await expect(page.locator('.panel-actions')).toBeVisible(); // locator: markup hook (an empty chat shows the mode grid)
     await scope(page, 'This slide');
     const long = 'Why does the demand curve slope downwards when the price of the good rises so very sharply indeed?';
     await askAndSettle(page, long);
@@ -107,7 +109,7 @@ test.describe('creating and keeping chats', () => {
     await hub.script([rule('^chat:', { text: 'Saved answer SAVED', cost: 0.0421, ms: 2345 })]);
     await openPanel(page);
     await scope(page, 'Whole deck');
-    await action(page, 'Quiz prep').click();
+    await action(page, 'Quiz prep');
     await settled(page);
     const chat = onlyChat(hub);
     expect(chat).toMatchObject({ course: DEMO, code: DEMO, deck: 'S&D-1', title: expect.any(String) });

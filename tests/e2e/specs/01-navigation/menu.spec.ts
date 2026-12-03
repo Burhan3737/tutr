@@ -130,6 +130,7 @@ test.describe('NAV-088 stick to slides', () => {
     await openMenu(page);
     await menu(page).getByRole('checkbox', { name: /Stick to slides/ }).check();
     await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Modes', exact: true }).click(); // (mid-chat the modes are behind ✦)
     await page.getByRole('button', { name: 'Worked example' }).click();
     await expect.poll(async () => (await hub.calls('^chat:')).length).toBe(2);
     expect((await hub.calls('^chat:'))[1].web).toBe(false);

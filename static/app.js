@@ -1225,7 +1225,6 @@ function renderTutor() {
   }
   setTutor("open");
   // Open: the station beside the stage, honey paper in a dark bezel.
-  const act = (label, onclick, title = null) => h("button", { class: "key", type: "button", title, onclick }, label);
   t.replaceChildren(h("div", { class: "panel" },
     h("div", { class: "panel-head" }, h("h2", {}, "Tutor"), h("span", { class: "muted small", id: "tutor-where" }), readTools(),
       h("button", { class: "link quiet new-chat", type: "button", id: "read-btn", title: "Reading view: the chat as full-width pages, like a PDF (R)", onclick: toggleReading }, "Read"),
@@ -1236,21 +1235,12 @@ function renderTutor() {
         h("div", { class: "more-pop", role: "menu", onclick: (e) => { if (e.target.closest("button")) e.currentTarget.parentElement.open = false; } },
           h("button", { type: "button", role: "menuitem", onclick: () => copyChat(APP.deck.chat, APP.deck) }, "Copy chat as Markdown"))),
       h("button", { class: "icon-btn", type: "button", "aria-label": "Close the tutor", onclick: () => { APP.tutor = "closed"; renderTutor(); } }, ico("close"))),
-    h("div", { class: "panel-actions" },
-      scopeSwitch(),
-      h("div", { class: "links" },
-        act("Big picture", () => tutorAsk("map_deck"), "Every concept in this deck at a glance (always the whole deck)"),
-        act("Worked example", () => tutorAsk("example")),
-        act("Explain simply", () => tutorAsk("explain")),
-        act("Grill me", () => tutorAsk("grill"), "An oral exam: one question at a time, follow-ups on weak answers, a summary at the end"),
-        act("Exam drill", () => openDrillSetup(), "Exam-style questions from a range of decks, in the format of a practice paper, solved on paper: hints, marks, then the written solution"),
-        act("Practice by topic", () => tutorAsk("practice"), "Topic by topic through the whole deck: the concepts, then every problem solved with one for you to try (/practice)"),
-        act("Quiz prep", () => tutorAsk("quiz")),
-        act("Before you start", () => tutorAsk("before"), "What to know first: prerequisites, rules and symbols"),
-        act("Cheat sheet", () => tutorAsk("cheatsheet_deck"), "Methods, formulas and shortcuts to copy onto your sheet (always the whole deck)"))),
+    // The modes, as a grid while the chat is empty (CSS hides it once the thread has a question); after that the ✦
+    // on the Ask line opens the same list (composeBox).
+    h("div", { class: "panel-actions" }, scopeSwitch(), modeKeys()),
     h("div", { class: "thread", id: "thread", "aria-live": "polite", tabindex: "-1" }),
     h("div", { class: "ask-area" }, viewSwitch(),
-      composeBox(composeHint(), (q, spoken) => tutorAsk(replyMode(), q, { spoken })), voiceRow())));
+      composeBox(composeHint(), (q, spoken) => tutorAsk(replyMode(), q, { spoken }), { modes: true }), voiceRow())));
   fillVoices();
   voiceSet(VOICE.state);
   if (APP.view === "voice") warmOnce();       // Voice reads answers aloud: the voice loads meanwhile
@@ -1410,11 +1400,32 @@ function updateTutorWhere() {
 // What Try one / Worked example / Explain simply / Grill me / Quiz prep / Before you start work on: the current slide or
 // the whole deck. (Big picture and Cheat sheet are always the whole deck.)
 const tryKind = () => (APP.scope === "deck" ? "deck" : "try");
+// Changed from inside the ✦ Modes list, the switch redraws the panel with the list open again (composeBox).
+let MODES_REOPEN = false;
 function scopeSwitch() {
   const mk = (value, label) => h("button", { type: "button", role: "radio", "aria-checked": String(APP.scope === value),
-    class: APP.scope === value ? "on" : "", onclick: () => { APP.scope = value; store.set("scope", value); renderTutor(); } }, label);
+    class: APP.scope === value ? "on" : "", onclick: (e) => {
+      MODES_REOPEN = !!e.currentTarget.closest(".modes-pop");
+      APP.scope = value; store.set("scope", value); renderTutor();
+    } }, label);
   return h("div", { class: "scope-switch selector", role: "radiogroup", "aria-label": "Work on" }, mk("slide", "This slide"), mk("deck", "Whole deck"));
 }
+
+// The tutor's modes, in the grid of an empty chat and in the ✦ Modes list: one list, so the two can't drift apart.
+const QUICK_ACTIONS = [
+  { label: "Big picture", run: () => tutorAsk("map_deck"), title: "Every concept in this deck at a glance (always the whole deck)" },
+  { label: "Worked example", run: () => tutorAsk("example") },
+  { label: "Explain simply", run: () => tutorAsk("explain") },
+  { label: "Grill me", run: () => tutorAsk("grill"), title: "An oral exam: one question at a time, follow-ups on weak answers, a summary at the end" },
+  { label: "Exam drill", run: () => openDrillSetup(), title: "Exam-style questions from a range of decks, in the format of a practice paper, solved on paper: hints, marks, then the written solution" },
+  { label: "Practice by topic", run: () => tutorAsk("practice"), title: "Topic by topic through the whole deck: the concepts, then every problem solved with one for you to try (/practice)" },
+  { label: "Quiz prep", run: () => tutorAsk("quiz") },
+  { label: "Before you start", run: () => tutorAsk("before"), title: "What to know first: prerequisites, rules and symbols" },
+  { label: "Cheat sheet", run: () => tutorAsk("cheatsheet_deck"), title: "Methods, formulas and shortcuts to copy onto your sheet (always the whole deck)" },
+];
+// before: runs first when one is chosen (the Modes list closes itself).
+const modeKeys = (before = () => {}) => h("div", { class: "links" }, ...QUICK_ACTIONS.map((a) =>
+  h("button", { class: "key", type: "button", title: a.title || null, onclick: () => { before(); a.run(); } }, a.label)));
 
 // ------------------------------------------------------------ live draft
 // The Ask box's unsent text is shared by every device with the same course open: type on the laptop, carry on
@@ -1756,7 +1767,46 @@ async function liveChatSwitch(e) {
   else updateComposeHint();
 }
 
-function composeBox(placeholder, onSend) {
+// The ✦ Modes button of the open panel's Ask line and the list it opens above the box: the scope switch and the
+// modes of the grid. Choosing one, Esc or a click elsewhere closes it; keys pressed in it stay in it (no slide moves).
+function modesMenu(ta) {
+  const btn = h("button", { class: "mark modes-btn", type: "button", "aria-label": "Modes", title: "Modes (or type /)",
+    "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "modes-pop" }, "✦");
+  const pop = h("div", { class: "modes-pop pop", id: "modes-pop", role: "dialog", "aria-label": "Modes", hidden: true },
+    scopeSwitch(), modeKeys(() => close()));
+  const outside = (e) => {
+    if (!pop.isConnected) return document.removeEventListener("pointerdown", outside, true);
+    if (!pop.contains(e.target) && !btn.contains(e.target)) close();
+  };
+  const open = () => {
+    pop.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    document.addEventListener("pointerdown", outside, true);
+  };
+  function close(focus = false) {
+    pop.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outside, true);
+    if (focus) ta.focus();
+  }
+  btn.addEventListener("click", () => {
+    if (!pop.hidden) return close(true);
+    open();
+    $(".scope-switch [aria-checked=true]", pop)?.focus();
+  });
+  pop.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); close(true); }
+  });
+  if (MODES_REOPEN) {          // the scope was changed from this list: the panel was redrawn, the list stays open
+    MODES_REOPEN = false;
+    open();
+    requestAnimationFrame(() => $(".scope-switch [aria-checked=true]", pop)?.focus());
+  }
+  return { btn, pop };
+}
+
+function composeBox(placeholder, onSend, { modes: withModes = false } = {}) {
   const ta = h("textarea", { id: "ask-input", rows: "1", placeholder, "aria-label": placeholder,
     "aria-autocomplete": "list", "aria-controls": "slash-menu" });
   // A new box starts with the course's live draft (empty if there's none); one drawn mid-dictation takes over the
@@ -1765,6 +1815,7 @@ function composeBox(placeholder, onSend) {
   const send = h("button", { class: "key ghost", id: "ask-send", type: "submit" }, "Ask");
   const menu = h("ul", { class: "slash-menu pop", id: "slash-menu", role: "listbox", hidden: true });
   const tray = h("div", { class: "ask-photos", id: "ask-photos", hidden: true });
+  const modes = withModes ? modesMenu(ta) : null;
   const empty = () => !ta.value.trim() && !DRAFT.photos.length;
   const form = h("form", { class: "compose", onsubmit: (e) => {
     e.preventDefault();
@@ -1780,7 +1831,7 @@ function composeBox(placeholder, onSend) {
     draftTyped(ta);                                 // sent: the box empties on the other devices too
     if (slash) slash.run(spoken); else onSend(q, spoken);
     send.classList.toggle("ghost", empty());
-  } }, menu, tray, h("div", { class: "opline" }, h("span", { class: "mark", "aria-hidden": "true" }, "✦"),
+  } }, menu, modes ? modes.pop : null, tray, h("div", { class: "opline" }, modes ? modes.btn : h("span", { class: "mark", "aria-hidden": "true" }, "✦"),
     ta, attachButton(), micOk() ? dictateButton(ta) : null, send));
   const images = (list) => [...(list || [])].filter((f) => f.type.startsWith("image/"));
   ta.addEventListener("paste", (e) => { const fs = images(e.clipboardData && e.clipboardData.files); if (fs.length) { e.preventDefault(); attachPhotos(fs); } });

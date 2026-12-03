@@ -28,7 +28,7 @@ test.describe('the tutor\'s memory', () => {
   test('MEM-001 ordinary typed questions and quick actions do not update the memory', async ({ page, hub }) => {
     await openPanel(page);
     await askAndSettle(page, 'Typed', 1);
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await settled(page, 2);
     await page.waitForTimeout(1000);
     expect(await hub.calls('^memory$')).toHaveLength(0);
@@ -147,7 +147,7 @@ test.describe('the tutor\'s memory', () => {
       { match: { label: '^chat:grill_reply$' }, times: 1, reply: { text: 'Right. **Q3** ...' } },
     ]);
     await openPanel(page);
-    await action(page, 'Grill me').click();
+    await action(page, 'Grill me');
     await settled(page, 1);
     await askAndSettle(page, 'The price', 2);
     let mem = await callsAtLeast(hub, '^memory$', 1);

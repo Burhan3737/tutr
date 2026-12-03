@@ -190,6 +190,7 @@ test.describe('a drill', () => {
     await page.getByRole('button', { name: 'Explain simply' }).click();
     await expect(panel(page)).toContainText('OLD-CHAT-ANSWER');
     const oldChat = readState(hub).chat;
+    await page.getByRole('button', { name: 'Modes', exact: true }).click(); // (mid-chat the modes are behind ✦)
     await page.getByRole('button', { name: 'Exam drill', exact: true }).click();
     await dialog(page).getByLabel('Focus').fill('calculations only');
     await dialog(page).getByRole('button', { name: 'Start the drill' }).click();

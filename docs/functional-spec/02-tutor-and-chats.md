@@ -48,7 +48,8 @@ scope is Whole deck or the end card is shown); reading-view zoom tools; **Read**
 holding **Copy chat as Markdown**; and **×**.
 
 **TUT-006 · Scope switch: This slide | Whole deck.**
-A two-option switch ("Work on": **This slide** / **Whole deck**) sits above the action buttons. The choice is
+A two-option switch ("Work on": **This slide** / **Whole deck**) sits above the action buttons (on an empty chat)
+and at the top of the ✦ **Modes** list (TUT-034). The choice is
 remembered on the device across reloads and decks. It changes what Explain simply, Worked example, Quiz prep,
 Before you start and Grill me work on (TUT-011..TUT-016) and the "where" label (TUT-005). Changing it redraws the
 panel without losing the chat, an answer still streaming, or an open side question.
@@ -68,7 +69,8 @@ The panel offers these buttons, each sending a tutor request in the course's cur
 | Before you start | "Before you start" | "Before you start · whole deck" |
 | Cheat sheet | whole deck always: "Cheat sheet · whole deck" | same |
 
-The quoted text is what appears as the question in the thread (TUT-021).
+The quoted text is what appears as the question in the thread (TUT-021). The buttons show as a grid under the
+scope switch only while the chat is empty (TUT-033); after that they are in the ✦ Modes list (TUT-034).
 
 **TUT-008 · Each action asks for a distinct kind of answer.** [MODEL]
 The request sent to the model differs per action, and always names where the student is: the slide as
@@ -202,6 +204,18 @@ of the course's `me/progress.md` and the "Still shaky" section of `me/tutor-memo
 
 **TUT-032 · Grill answers feed the tutor's memory.**
 Each answer the student types during a grill updates the tutor's memory in the background (MEM-001).
+
+**TUT-033 · The mode grid is for an empty chat.**
+The scope switch and the action buttons (TUT-006, TUT-007) show above the thread only while the chat has no
+question. As soon as the thread has one (typed, a mode, a slash command, from another device, or a chat opened with
+messages) they are hidden, giving the room to the chat; **New chat** brings them back.
+
+**TUT-034 · ✦ Modes on the Ask line.**
+In the open panel the ✦ at the start of the Ask box is a button, **Modes**. It opens a list above the box holding
+the scope switch and the same nine actions (same labels, same results as TUT-007). Choosing an action closes the
+list and runs it. Changing the scope there keeps the list open (with the new choice). Keys pressed while in the
+list stay in it (they don't change slide or open the reading view); Esc or a click elsewhere closes it, Esc putting
+the cursor back in the Ask box. In the closed ask bar the ✦ is only a mark.
 
 ---
 

@@ -205,7 +205,7 @@ test.describe('sending photos', () => {
     await openPanel(page);
     await attach(page, [jpgFile()]);
     await expect(thumbs(page)).toHaveCount(1);
-    await action(page, 'Worked example').click();
+    await action(page, 'Worked example');
     await settled(page);
     await expect(questions(page).first().locator('img[alt="Attached photo"]')).toHaveCount(1);
     const [c] = await hub.calls('^chat:example$');

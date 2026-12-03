@@ -39,6 +39,7 @@ test('TOPIC-001 TOPIC-003 TOPIC-004 TOPIC-005 starting: a new chat on the whole 
   await page.getByRole('button', { name: 'Explain simply' }).click();
   await expect(panel(page)).toContainText('OLD-ANSWER');
   const old = readState(hub).chat;
+  await page.getByRole('button', { name: 'Modes', exact: true }).click(); // (mid-chat the modes are behind ✦)
   await page.getByRole('button', { name: 'Practice by topic' }).click();
   await expect(panel(page)).toContainText('Topic 1 · Demand: concepts');
   await expect(panel(page)).not.toContainText('OLD-ANSWER');

@@ -226,6 +226,7 @@ test.describe('Text | Voice switch', () => {
     await V.ask(page, 'typed one');
     await expect.poll(async () => (await hub.spoken()).map((r) => r.text)).toContain('Typed answer said.');
     await expect(V.voiceRow(page)).toBeHidden();
+    await page.getByRole('button', { name: 'Modes', exact: true }).click(); // (mid-chat the modes are behind ✦)
     await page.getByRole('button', { name: 'Explain simply' }).click();
     await expect.poll(async () => (await hub.spoken()).map((r) => r.text)).toContain('Explain answer said.');
     await expect(V.voiceRow(page)).toBeHidden();

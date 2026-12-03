@@ -354,11 +354,19 @@ Shots `t-*`.
 - **`.panel-actions`:**
   - the scope switch (`radiogroup` "Work on": This slide / Whole deck), drawn as a recessed two-position selector with
     the chosen segment under white light;
-  - the nine actions as 28 px keys in a 3-column grid, keeping classic's labels and titles.
+  - the nine actions as 28 px keys in a 3-column grid, keeping classic's labels and titles (one list,
+    `QUICK_ACTIONS`, feeds the grid and the Modes list);
+  - shown only while the chat is empty: `.panel:has(#thread .msg-q) .panel-actions { display: none }` hides it as
+    soon as the thread has a question (typed, slash, from another device, or opened from disk), and New chat brings
+    it back.
 - **`#thread`** is the honey paper.
 - **The ask area:**
   - the Answers switch (`radiogroup` "Answers": Text / Voice; Voice carries a lamp, lit when chosen);
-  - the compose box (✦, `#ask-input`, photo, dictate, `#ask-send`);
+  - the compose box (✦, `#ask-input`, photo, dictate, `#ask-send`). In the open panel the ✦ is a 28 px round
+    button ("Modes", `.modes-btn`) that opens `.modes-pop` (a `.pop` dialog "Modes" above the box, like the slash
+    menu): the scope switch and the nine actions, two to a row on a phone or at 300 px. Changing the scope there
+    redraws the panel with the list open again; keys pressed inside it stay in it; Esc, a click outside, or choosing
+    closes it. In the closed ask bar the ✦ stays a plain mark;
   - `#voice-row` while reading.
 
 **At 300 px** (`t-narrow`):

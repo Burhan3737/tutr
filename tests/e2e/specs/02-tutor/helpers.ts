@@ -60,8 +60,20 @@ export async function ask(page: Page, text: string) {
   await askBox(page).press('Enter');
 }
 
-/** A quick-action button of the open panel. */
-export const action = (page: Page, name: string) => page.locator('.panel-actions').getByRole('button', { name, exact: true }); // locator: markup hook (the action row)
+/** Open the ✦ Modes list unless the mode grid is showing (an empty chat); true when it opened the list. */
+export async function openModes(page: Page): Promise<boolean> {
+  if (await page.locator('.panel-actions').isVisible()) return false; // locator: markup hook (the action grid)
+  const list = page.getByRole('dialog', { name: 'Modes' });
+  if (!(await list.isVisible())) await page.locator('#tutor').getByRole('button', { name: 'Modes', exact: true }).click(); // locator: markup hook
+  await expect(list).toBeVisible();
+  return true;
+}
+
+/** Run a quick action of the open panel: from the grid on an empty chat, else from the ✦ Modes list. */
+export async function action(page: Page, name: string) {
+  await openModes(page);
+  await page.locator('.panel-actions:visible, .modes-pop:visible').getByRole('button', { name, exact: true }).click(); // locator: markup hook (grid / Modes list)
+}
 
 /** Wait until `k` answers are finished on screen (saved, nothing still being written). */
 export async function settled(page: Page, k = 1) {
@@ -82,7 +94,15 @@ export async function qText(page: Page, k: number) {
 
 /** Choose the scope switch value. */
 export async function scope(page: Page, which: 'This slide' | 'Whole deck') {
-  await page.getByRole('radiogroup', { name: 'Work on' }).getByRole('radio', { name: which }).click();
+  const opened = await openModes(page);
+  await page.locator(opened ? '.modes-pop' : '.panel-actions') // locator: markup hook (the list, or the grid)
+    .getByRole('radiogroup', { name: 'Work on' }).getByRole('radio', { name: which }).click();
+  if (opened) {
+    const list = page.getByRole('dialog', { name: 'Modes' });
+    await expect(list.getByRole('radio', { name: which })).toBeFocused();   // (the list came back open after the redraw)
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+  }
 }
 
 /** Open the ⋯ menu of the app header. */

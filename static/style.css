@@ -467,6 +467,8 @@ main:has(> .viewer) { overflow: hidden; }
 .scope-switch button.on { background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 1px 0 var(--lo), 0 0 12px 1px var(--lit-glow); }
 .panel-actions .links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
 .panel-actions .links .key { height: 28px; font-size: 13px; padding: 0 6px; font-weight: 580; border-radius: 3px; overflow: hidden; text-overflow: ellipsis; }
+/* The grid is for an empty chat: once the thread has a question, the modes live behind the ✦ on the Ask line. */
+.panel:has(#thread .msg-q) .panel-actions { display: none; }
 .thread { flex: 1; min-height: 0; overflow: auto; padding: 0 0 18px; position: relative; }
 .thread > .ans, .thread > .msg-q { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 .thread > .ans.live { content-visibility: visible; }
@@ -648,6 +650,13 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 .opline:focus-within { box-shadow: inset 0 1px 2px var(--lo), inset 0 0 0 1px var(--ink-2), 0 0 0 3px color-mix(in srgb, var(--lit) 70%, transparent); }
 .opline .mark { align-self: center; color: var(--lamp-rim); font-size: 14px; width: 16px; text-align: center; font-family: var(--sym); flex: none; }
 :root[data-mode="dark"] .opline .mark { color: var(--lamp); }
+.opline .modes-btn { width: 28px; height: 28px; margin-left: -6px; border: 0; border-radius: 50%; background: none; padding: 0; cursor: pointer; line-height: 1; }
+.opline .modes-btn:hover, .opline .modes-btn[aria-expanded="true"] { background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 0 12px 1px var(--lit-glow); }
+.opline .modes-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.modes-pop { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 20; padding: 10px; display: flex; flex-direction: column; }
+.modes-pop[hidden] { display: none; }
+.modes-pop .links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.modes-pop .links .key { height: 30px; font-size: 13px; padding: 0 6px; font-weight: 580; border-radius: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opline textarea { flex: 1; min-width: 0; min-height: 36px; max-height: 160px; border: 0; background: none; resize: none; outline: none; padding: 7px 6px;
   font: 450 15px/22px var(--f); color: var(--ink); }
 .opline textarea::placeholder { color: var(--ink-2); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1140,6 +1149,10 @@ body.warming .lamp.on, body.warming .key.go, body.warming .waiting::before { ani
   .viewer.ask-open .scope-switch button { height: 36px; position: relative; }
   .opline { min-height: 52px; }
   .opline .icon-btn, .askbar-open { width: 44px !important; height: 44px !important; }
+  .opline .modes-btn { width: 40px; height: 40px; align-self: center; }
+  .modes-pop .links { grid-template-columns: repeat(2, 1fr); }
+  .modes-pop .links .key { height: 40px; }
+  .modes-pop .scope-switch button { height: 36px; }
   .opline #ask-send { height: 44px; }
   .star { width: 44px; height: 44px; }
   .ans .copy-one, .ans .play { height: 36px; }
@@ -1206,7 +1219,7 @@ body.warming .lamp.on, body.warming .key.go, body.warming .waiting::before { ani
   #tutor-where { order: 9; flex-basis: 100%; margin: 0 0 4px; }
   .panel-head .link.quiet { padding: 0 3px; }
   .panel-head .icon-btn { width: 30px; height: 30px; }
-  .panel-actions .links { grid-template-columns: repeat(2, 1fr); }
+  .panel-actions .links, .modes-pop .links { grid-template-columns: repeat(2, 1fr); }
   .ans { padding: 2px 14px 0; }
   .msg-q { margin-left: 10px; margin-right: 10px; }
   .drill-status { display: none; }

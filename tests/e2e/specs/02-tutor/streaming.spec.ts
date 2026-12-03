@@ -17,10 +17,10 @@ test.describe('waiting and status lines', () => {
     await openPanel(page);
     await ask(page, 'Plain');
     await expect(waiting(page).last()).toHaveText('Thinking…');
-    await action(page, 'Worked example').click();
+    await action(page, 'Worked example');
     await expect(waiting(page).last()).toHaveText('Writing a worked example…');
     await scope(page, 'Whole deck');
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await expect(waiting(page).last()).toHaveText('Reading the whole deck…');
     for (const r of ['a', 'b', 'c']) await hub.release(r);
     await settled(page, 3);
@@ -261,7 +261,7 @@ test.describe('errors', () => {
   test('ERR-002 a quick action failing unexpectedly shows the same generic message', async ({ page, hub }) => {
     await hub.script([rule('^chat:', { crash: true })]);
     await openPanel(page);
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await expect(errors(page)).toHaveText('Something went wrong. Try again.');
   });
 
@@ -307,7 +307,7 @@ test.describe('errors', () => {
     test(`ERR-002 the tutor's own message is shown: "${msg.slice(0, 30)}…"`, async ({ page, hub }) => {
       await hub.script([rule('^chat:', { error: msg })]);
       await openPanel(page);
-      await action(page, 'Explain simply').click();
+      await action(page, 'Explain simply');
       await expect(errors(page)).toHaveText(msg);
     });
   }

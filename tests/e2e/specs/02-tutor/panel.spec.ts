@@ -7,7 +7,7 @@
 import { test, expect } from '../../fixtures/hub';
 import {
   DEMO, SD1, SD1_S2, HW1, S2_REF, askBox, askButton, questions, answers, waiting, feet, panel, toast, thread,
-  openSlide, openTutor, openPanel, ask, askAndSettle, settled, qText, action, scope, blur, stubPrint, clipboard,
+  openSlide, openTutor, openPanel, ask, askAndSettle, settled, qText, action, openModes, scope, blur, stubPrint, clipboard,
   rule, held, onlyChat, callsAtLeast, MEMORY_NOOP, seedWith, chatFile, hubState,
 } from './helpers';
 
@@ -96,7 +96,9 @@ test.describe('ask bar and panel', () => {
     await ask(page, 'First question');
     await expect(waiting(page)).toBeVisible();
     await scope(page, 'Whole deck');
+    await openModes(page);                       // (mid-chat the switch is in the ✦ Modes list)
     await expect(sw.getByRole('radio', { name: 'Whole deck' })).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
     await expect(questions(page)).toHaveCount(1);
     await hub.release('a');
     await settled(page);
@@ -105,6 +107,7 @@ test.describe('ask bar and panel', () => {
     await page.goto('/' + HW1);
     await page.reload();
     await openTutor(page);
+    await openModes(page);
     await expect(sw.getByRole('radio', { name: 'Whole deck' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('#tutor-where')).toHaveText('HW-1 · whole deck'); // locator: markup hook
   });
@@ -136,7 +139,7 @@ test.describe('quick actions', () => {
       if (scopeName === 'Whole deck') await scope(page, 'Whole deck');
       let k = 0;
       for (const [button, label, mode] of list) {
-        await action(page, button).click();
+        await action(page, button);
         await settled(page, ++k);
         expect(await qText(page, k - 1)).toContain(label);
         const calls = await hub.calls(`^chat:${mode}$`);
@@ -154,21 +157,21 @@ test.describe('quick actions', () => {
 
   test('TUT-007 Exam drill opens the drill setup; Practice by topic starts practice (handoffs)', async ({ page, hub }) => {
     await openPanel(page);
-    await action(page, 'Exam drill').click();
+    await action(page, 'Exam drill');
     await expect(page.getByRole('dialog').getByRole('heading', { name: 'Exam drill' })).toBeVisible();
     expect(await hub.calls('^chat:')).toHaveLength(0);
     await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
-    await action(page, 'Practice by topic').click();
+    await action(page, 'Practice by topic');
     await callsAtLeast(hub, '^chat:practice$');
     await expect(questions(page).first()).toContainText('Practice by topic');
   });
 
   test('TUT-008 the whole-deck Explain and the slide Explain ask for different answers', async ({ page, hub }) => {
     await openPanel(page);
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await settled(page, 1);
     await scope(page, 'Whole deck');
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await settled(page, 2);
     await feet(page).getByRole('button', { name: 'Go deeper' }).click(); // (a fuller version of the last answer)
     await settled(page, 3);
@@ -182,7 +185,7 @@ test.describe('quick actions', () => {
   test('TUT-009 Go deeper sends "Go deeper" on the current slide, and is not offered under a Go deeper answer', async ({ page, hub }) => {
     await openPanel(page);
     await scope(page, 'Whole deck');
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await settled(page, 1);
     await feet(page).getByRole('button', { name: 'Go deeper' }).click();
     await settled(page, 2);
@@ -199,15 +202,15 @@ test.describe('quick actions', () => {
     await askAndSettle(page, 'Plain question', 1);
     await expect(feet(page)).toHaveCount(1);
     await expect(feet(page)).toHaveText(/Try one on this ›\s*Go deeper/);
-    await action(page, 'Worked example').click();
+    await action(page, 'Worked example');
     await settled(page, 2);
     await expect(feet(page)).toHaveCount(1);
     await expect(answers(page).nth(1).locator('.msg-foot')).toContainText('Your turn: finish from here ›'); // locator: markup hook
     await expect(feet(page)).toContainText('Go deeper');
-    await action(page, 'Big picture').click();
+    await action(page, 'Big picture');
     await settled(page, 3);
     await expect(feet(page)).toHaveText(/Try one on this deck ›\s*Go deeper/);
-    await action(page, 'Grill me').click();
+    await action(page, 'Grill me');
     await settled(page, 4);
     await expect(feet(page)).toHaveText('End the grill: summary ›');
   });
@@ -359,7 +362,7 @@ test.describe('the thread', () => {
     await openPanel(page);
     await askAndSettle(page, 'On slide two', 1);
     await scope(page, 'Whole deck');
-    await action(page, 'Explain simply').click();
+    await action(page, 'Explain simply');
     await settled(page, 2);
     await expect(questions(page).nth(0)).toHaveText('▾On slide two · s2');
     await expect(questions(page).nth(1)).toHaveText('▾Explain simply · whole deck · S&D-1');
@@ -603,7 +606,7 @@ test.describe('Grill me', () => {
       rule('^chat:grill_end$', { text: '## How the grill went\n\nHeld up: demand. Shaky: supply. Next: s3.' }),
     ]);
     await openPanel(page);
-    await action(page, 'Grill me').click();
+    await action(page, 'Grill me');
     await settled(page, 1);
     await expect(askBox(page)).toHaveAttribute('placeholder', GRILL_HINT);
     await expect(feet(page)).toHaveText('End the grill: summary ›');
@@ -637,7 +640,7 @@ test.describe('Grill me', () => {
 
   test('TUT-031 the grill opening request carries the known weak points', async ({ page, hub }) => {
     await openPanel(page);
-    await action(page, 'Grill me').click();
+    await action(page, 'Grill me');
     await settled(page, 1);
     const [g] = await hub.calls('^chat:grill$');
     expect(g.prompt).toContain('WEAK-TOPIC-MARK');
@@ -649,13 +652,76 @@ test.describe('Grill me', () => {
     await hub.script([{ match: { label: '^memory$' }, reply: { json: { changed: true, memory:
       "## About me\n- GRILL-MEMORY\n## Questions I keep asking\n- x\n## Mistakes I've corrected\n- y\n## Still shaky\n- z" } } }]);
     await openPanel(page);
-    await action(page, 'Grill me').click();
+    await action(page, 'Grill me');
     await settled(page, 1);
     expect(await hub.calls('^memory$')).toHaveLength(0);
     await askAndSettle(page, 'My grill answer', 2);
     const [m] = await callsAtLeast(hub, '^memory$');
     expect(m.prompt).toContain('My grill answer');
     await expect.poll(() => hub.read(DEMO, 'me', 'tutor-memory.md')).toContain('GRILL-MEMORY');
+  });
+});
+
+test.describe('compact modes', () => {
+  const grid = (page: import('@playwright/test').Page) => page.locator('.panel-actions'); // locator: markup hook (the action grid)
+  const modesBtn = (page: import('@playwright/test').Page) => panel(page).getByRole('button', { name: 'Modes', exact: true });
+  const modes = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: 'Modes' });
+  const NINE = ['Big picture', 'Worked example', 'Explain simply', 'Grill me', 'Exam drill', 'Practice by topic', 'Quiz prep',
+    'Before you start', 'Cheat sheet'];
+
+  test('TUT-033 the mode grid shows on an empty chat and hides once a question is asked; New chat brings it back', async ({ page }) => {
+    await openPanel(page);
+    await expect(grid(page)).toBeVisible();
+    await askAndSettle(page, 'First question');
+    await expect(grid(page)).toBeHidden();
+    await expect(modesBtn(page)).toBeVisible();
+    await panel(page).getByRole('button', { name: 'New chat' }).click();
+    await expect(grid(page)).toBeVisible();
+  });
+
+  test('TUT-034 ✦ Modes lists the scope switch and the nine modes; choosing one runs it and closes', async ({ page, hub }) => {
+    await hub.script([MEMORY_NOOP]);
+    await openPanel(page);
+    await askAndSettle(page, 'First question');
+    await modesBtn(page).click();
+    await expect(modes(page)).toBeVisible();
+    await expect(modesBtn(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(modes(page).getByRole('radiogroup', { name: 'Work on' })).toBeVisible();
+    for (const name of NINE) await expect(modes(page).getByRole('button', { name, exact: true })).toBeVisible();
+    await modes(page).getByRole('button', { name: 'Quiz prep', exact: true }).click();
+    await expect(modes(page)).toBeHidden();
+    await settled(page, 2);
+    expect(await qText(page, 1)).toContain('Quiz prep');
+    expect(await hub.calls('^chat:quiz$')).toHaveLength(1);
+  });
+
+  test('TUT-034 the scope switch inside Modes keeps it open; keys stay in it; Esc and a click outside close it', async ({ page }) => {
+    await openPanel(page);
+    await askAndSettle(page, 'First question');
+    await modesBtn(page).click();
+    await modes(page).getByRole('radio', { name: 'Whole deck' }).click();
+    await expect(modes(page)).toBeVisible();
+    await expect(modes(page).getByRole('radio', { name: 'Whole deck' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.locator('#tutor-where')).toHaveText('S&D-1 · whole deck'); // locator: markup hook
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#counter')).toHaveText('2 / 3'); // locator: markup hook
+    await page.keyboard.press('Escape');
+    await expect(modes(page)).toBeHidden();
+    await expect(askBox(page)).toBeFocused();
+    await modesBtn(page).click();
+    await expect(modes(page)).toBeVisible();
+    await thread(page).click({ position: { x: 10, y: 10 } });
+    await expect(modes(page)).toBeHidden();
+  });
+});
+
+test.describe('compact modes on a chat opened from disk', () => {
+  test.use({ seed: seedWith((hub) => { chatFile(hub, 'aaaaaaaaaaaa'); hubState(hub, { chat: 'aaaaaaaaaaaa' }); }) });
+  test('TUT-033 a chat opened with messages starts with the grid hidden', async ({ page }) => {
+    await openPanel(page);
+    await expect(answers(page)).toHaveCount(1);
+    await expect(page.locator('.panel-actions')).toBeHidden(); // locator: markup hook
+    await expect(panel(page).getByRole('button', { name: 'Modes', exact: true })).toBeVisible();
   });
 });
 

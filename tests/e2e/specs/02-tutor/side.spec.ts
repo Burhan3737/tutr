@@ -5,7 +5,7 @@
 import { test, expect } from '../../fixtures/hub';
 import type { Page } from '@playwright/test';
 import {
-  SD1_S2, HW1, S2_REF, questions, answers, sideSheets, openPanel, ask, settled, rule, held, onlyChat, scope, blur,
+  SD1_S2, HW1, S2_REF, questions, answers, sideSheets, openPanel, ask, settled, rule, held, onlyChat, blur,
   devices, closeAll, openTutor,
 } from './helpers';
 
@@ -209,12 +209,11 @@ test.describe('closing side questions', () => {
     await expect(sideSheets(page)).toHaveCount(0);
   });
 
-  test('SIDE-007 a side question survives a scope switch, the reading view and a slide change in the deck', async ({ page, hub }) => {
+  test('SIDE-007 a side question survives the reading view and a slide change in the deck', async ({ page, hub }) => {
     await chatWithTerm(page, hub, [rule('^side$', { text: 'Survivor SURVIVES' })]);
     await answers(page).first().getByRole('button', { name: 'equilibrium' }).click();
     await expect(sheet(page)).toContainText('SURVIVES');
-    await scope(page, 'Whole deck');
-    await expect(sheet(page)).toContainText('SURVIVES');
+    // (mid-chat the scope switch is behind the ✦ on the Ask line, under the sheet: it can't change while one is open)
     await blur(page);
     await page.keyboard.press('r');          // the reading view (R)
     await expect(page.locator('.viewer')).toHaveClass(/reading/); // locator: markup hook
