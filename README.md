@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/frontend-vanilla%20JS%2C%20no%20build-F7DF1E?logo=javascript&logoColor=black" alt="Vanilla JavaScript, no build step">
   <img src="https://img.shields.io/badge/AI-Claude%20Agent%20SDK-D97757" alt="Claude Agent SDK">
   <img src="https://img.shields.io/badge/speech-on--device-8A6D3B" alt="On-device speech">
-  <img src="https://img.shields.io/badge/e2e%20tests-633%20Playwright-2EAD33?logo=playwright&logoColor=white" alt="633 Playwright tests">
+  <img src="https://img.shields.io/badge/e2e%20tests-637%20Playwright-2EAD33?logo=playwright&logoColor=white" alt="637 Playwright tests">
 </p>
 
 <p align="center">
@@ -38,8 +38,9 @@ search step by step: the path being explored, the branches it skips, and the sho
 
 > **Everything here is real.** The slides are MIT OpenCourseWare lectures (see [credits](#credits)), prepared by
 > the app's own slide pipeline. Every answer, drawing, animation, problem and mark in these screenshots was
-> written live by the tutor; none were scripted. The tutor even noticed, unprompted, that the last line of
-> slide 31 contradicts the trace above it. That's a real typo in the original lecture.
+> written by the tutor in a live session; none were hand-written (some views were re-shot later in the current
+> interface, replaying those saved answers word for word). The tutor even noticed, unprompted, that the last
+> line of slide 31 contradicts the trace above it. That's a real typo in the original lecture.
 
 ---
 
@@ -52,13 +53,13 @@ deck you've read, a check means you've solved a problem from it, and an ink dot 
 A finished course turns gold. The panel shows the next test, the topics it covers, and a one-click study session
 sized to what's due.
 
-![Home: two MIT courses as wafers, Quiz 1 in three days, three reviews due](docs/screenshots/home.png)
+![Home: two MIT courses as wafers, Quiz 1 in three days, three reviews due](docs/screenshots/home-night.png)
 
 <details>
 <summary><b>The course page</b>: topics, decks and exactly what the next quiz covers</summary>
 <br>
 
-![Course page for 6.0002 with topics, progress and the quiz scope outlined on the wafer](docs/screenshots/course.png)
+![Course page for 6.0002 with topics, progress and the quiz scope outlined on the wafer](docs/screenshots/course-night.png)
 
 </details>
 
@@ -70,8 +71,8 @@ caption for each step.
 
 <table>
   <tr>
-    <td width="62%"><img src="docs/screenshots/tutor.png" alt="The tutor beside the slide, mid-animation"></td>
-    <td width="38%"><img src="docs/screenshots/tutor-animation.gif" alt="The animation alone: DFS from Boston to Phoenix, keeping the shortest path found so far"></td>
+    <td width="62%"><img src="docs/screenshots/tutor-night.png" alt="The tutor beside the slide, mid-animation"></td>
+    <td width="38%"><img src="docs/screenshots/tutor-animation-night.gif" alt="The animation alone: DFS from Boston to Phoenix, keeping the shortest path found so far"></td>
   </tr>
 </table>
 
@@ -87,7 +88,7 @@ handwritten working**. On the right, the student fell for the classic trap; the 
 misconception (`return path` ends only the current recursive call), finishes the trace, and saves the mistake
 for review.
 
-![A generated DFS problem with a drawn graph, and the marked answer explaining the concept gap](docs/screenshots/practice.png)
+![A generated DFS problem with a drawn graph, and the marked answer explaining the concept gap](docs/screenshots/practice-night.png)
 
 ### Mistakes come back until you get them right
 
@@ -122,6 +123,10 @@ Big picture · Worked example · Explain simply · Grill me · Exam drill · Pra
 Before you start · Cheat sheet. Each works on one slide or the whole deck, and an exam drill asks questions in
 the format of the course's real assessments.
 
+A new chat opens with the modes laid out as buttons. Once you start talking, they fold away so the conversation
+gets the room, and stay one click away behind the **✦** at the start of the Ask box (or type `/` for the same list,
+with your own words after the command: `/explain using a bank queue`).
+
 ![A worked example on the DFS code slide](docs/screenshots/worked-example.png)
 
 </details>
@@ -135,9 +140,9 @@ stay in sync live.
 ![The same view in eight themes](docs/screenshots/themes.png)
 
 <p align="center">
-  <img src="docs/screenshots/mobile-home.png" alt="Home on a phone" width="260">
+  <img src="docs/screenshots/mobile-home-night.png" alt="Home on a phone" width="260">
   &nbsp;&nbsp;&nbsp;
-  <img src="docs/screenshots/mobile-tutor.png" alt="The tutor and its animation on a phone" width="260">
+  <img src="docs/screenshots/mobile-tutor-night.png" alt="The tutor and its animation on a phone" width="260">
 </p>
 
 ---
@@ -221,7 +226,7 @@ The app's behaviour is written down as a **functional specification** of about 3
 ([docs/functional-spec/](docs/functional-spec/README.md)). Each end-to-end test's title starts with the IDs of the
 requirements it checks, so a failing test points straight at the behaviour that broke.
 
-- **633 Playwright tests in 38 files**, run on desktop and mobile viewports. Each test starts its own server on a
+- **637 Playwright tests in 38 files**, run on desktop and mobile viewports. Each test starts its own server on a
   fresh copy of a library, so tests run in parallel and never share state.
 - **A scripted test double replaces the AI and speech models** ([tests/e2e/harness/fake_hub.py](tests/e2e/harness/fake_hub.py)).
   Tests script exact replies (streamed chunks, errors, delays, structured JSON) and check the calls the app made,
