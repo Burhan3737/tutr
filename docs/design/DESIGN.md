@@ -362,11 +362,13 @@ Shots `t-*`.
 - **`#thread`** is the honey paper.
 - **The ask area:**
   - the Answers switch (`radiogroup` "Answers": Text / Voice; Voice carries a lamp, lit when chosen);
-  - the compose box (✦, `#ask-input`, photo, dictate, `#ask-send`). In the open panel the ✦ is a 28 px round
-    button ("Modes", `.modes-btn`) that opens `.modes-pop` (a `.pop` dialog "Modes" above the box, like the slash
-    menu): the scope switch and the nine actions, two to a row on a phone or at 300 px. Changing the scope there
-    redraws the panel with the list open again; keys pressed inside it stay in it; Esc, a click outside, or choosing
-    closes it. In the closed ask bar the ✦ stays a plain mark;
+  - the compose box (✦, `#ask-input`, photo, dictate, `#ask-send`). In the open panel the Answers switch shares a
+    row (`.ask-tools`) with a small key "✦ Modes" (`.modes-key`, pushed right) that opens `.modes-pop`, a `.pop`
+    dialog "Modes" anchored above the whole ask area so the key stays visible (`.lit` while open; a second click
+    closes it): the scope switch and the nine actions, two to a row on a phone or at 300 px. The ✦ at the start
+    of the box (`.modes-btn`) opens the same list as a mouse shortcut (hidden from the accessibility tree, so the
+    key is the one control). Changing the scope there redraws the panel with the list open again; keys pressed
+    inside it stay in it; Esc, a click outside, or choosing closes it. In the closed ask bar the ✦ stays a plain mark;
   - `#voice-row` while reading.
 
 **At 300 px** (`t-narrow`):

@@ -651,9 +651,16 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 .opline .mark { align-self: center; color: var(--lamp-rim); font-size: 14px; width: 16px; text-align: center; font-family: var(--sym); flex: none; }
 :root[data-mode="dark"] .opline .mark { color: var(--lamp); }
 .opline .modes-btn { width: 28px; height: 28px; margin-left: -6px; border: 0; border-radius: 50%; background: none; padding: 0; cursor: pointer; line-height: 1; }
-.opline .modes-btn:hover, .opline .modes-btn[aria-expanded="true"] { background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 0 12px 1px var(--lit-glow); }
+.opline .modes-btn:hover { background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 0 12px 1px var(--lit-glow); }
 .opline .modes-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.modes-pop { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 20; padding: 10px; display: flex; flex-direction: column; }
+.opline .modes-btn.on { background: var(--lit); color: var(--lit-ink); box-shadow: 0 0 0 1px var(--lit-edge), 0 0 12px 1px var(--lit-glow); }
+.ask-tools { display: flex; align-items: center; gap: 8px; }
+.ask-tools .modes-key { margin-left: auto; gap: 6px; font-weight: 600; }
+.ask-tools .modes-key .modes-key-mark { font-family: var(--sym); color: var(--lamp-rim); font-size: 13px; }
+:root[data-mode="dark"] .ask-tools .modes-key .modes-key-mark { color: var(--lamp); }
+.ask-tools .modes-key.lit .modes-key-mark { color: inherit; }
+.ask-area { position: relative; }
+.modes-pop { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px); z-index: 20; padding: 10px; display: flex; flex-direction: column; }
 .modes-pop[hidden] { display: none; }
 .modes-pop .links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
 .modes-pop .links .key { height: 30px; font-size: 13px; padding: 0 6px; font-weight: 580; border-radius: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1153,6 +1160,7 @@ body.warming .lamp.on, body.warming .key.go, body.warming .waiting::before { ani
   .modes-pop .links { grid-template-columns: repeat(2, 1fr); }
   .modes-pop .links .key { height: 40px; }
   .modes-pop .scope-switch button { height: 36px; }
+  .ask-tools .modes-key { height: 36px; }
   .opline #ask-send { height: 44px; }
   .star { width: 44px; height: 44px; }
   .ans .copy-one, .ans .play { height: 36px; }

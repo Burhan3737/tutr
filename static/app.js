@@ -1225,6 +1225,7 @@ function renderTutor() {
   }
   setTutor("open");
   // Open: the station beside the stage, honey paper in a dark bezel.
+  const compose = composeBox(composeHint(), (q, spoken) => tutorAsk(replyMode(), q, { spoken }), { modes: true });
   t.replaceChildren(h("div", { class: "panel" },
     h("div", { class: "panel-head" }, h("h2", {}, "Tutor"), h("span", { class: "muted small", id: "tutor-where" }), readTools(),
       h("button", { class: "link quiet new-chat", type: "button", id: "read-btn", title: "Reading view: the chat as full-width pages, like a PDF (R)", onclick: toggleReading }, "Read"),
@@ -1235,12 +1236,11 @@ function renderTutor() {
         h("div", { class: "more-pop", role: "menu", onclick: (e) => { if (e.target.closest("button")) e.currentTarget.parentElement.open = false; } },
           h("button", { type: "button", role: "menuitem", onclick: () => copyChat(APP.deck.chat, APP.deck) }, "Copy chat as Markdown"))),
       h("button", { class: "icon-btn", type: "button", "aria-label": "Close the tutor", onclick: () => { APP.tutor = "closed"; renderTutor(); } }, ico("close"))),
-    // The modes, as a grid while the chat is empty (CSS hides it once the thread has a question); after that the ✦
-    // on the Ask line opens the same list (composeBox).
+    // The modes, as a grid while the chat is empty (CSS hides it once the thread has a question); after that the
+    // ✦ Modes key beside Text | Voice opens the same list above the Ask box (composeBox).
     h("div", { class: "panel-actions" }, scopeSwitch(), modeKeys()),
     h("div", { class: "thread", id: "thread", "aria-live": "polite", tabindex: "-1" }),
-    h("div", { class: "ask-area" }, viewSwitch(),
-      composeBox(composeHint(), (q, spoken) => tutorAsk(replyMode(), q, { spoken }), { modes: true }), voiceRow())));
+    h("div", { class: "ask-area" }, compose.modes.pop, h("div", { class: "ask-tools" }, viewSwitch(), compose.modes.key), compose, voiceRow())));
   fillVoices();
   voiceSet(VOICE.state);
   if (APP.view === "voice") warmOnce();       // Voice reads answers aloud: the voice loads meanwhile
@@ -1767,29 +1767,34 @@ async function liveChatSwitch(e) {
   else updateComposeHint();
 }
 
-// The ✦ Modes button of the open panel's Ask line and the list it opens above the box: the scope switch and the
-// modes of the grid. Choosing one, Esc or a click elsewhere closes it; keys pressed in it stay in it (no slide moves).
+// The Modes list of the open panel: the scope switch and the modes of the grid, opened above the Ask box by the
+// "✦ Modes" key beside Text | Voice (key: the panel places it) or by the ✦ at the start of the box (btn, a mouse
+// shortcut to the same list). Choosing one, Esc or a click elsewhere closes it; keys pressed in it stay in it.
 function modesMenu(ta) {
-  const btn = h("button", { class: "mark modes-btn", type: "button", "aria-label": "Modes", title: "Modes (or type /)",
-    "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "modes-pop" }, "✦");
+  const btn = h("button", { class: "mark modes-btn", type: "button", tabindex: "-1", "aria-hidden": "true", title: "Modes (or type /)" }, "✦");
+  const key = h("button", { class: "key small modes-key", type: "button", title: "Modes: This slide / Whole deck and every mode (or type /)",
+    "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "modes-pop" },
+    h("span", { class: "modes-key-mark", "aria-hidden": "true" }, "✦"), "Modes");
   const pop = h("div", { class: "modes-pop pop", id: "modes-pop", role: "dialog", "aria-label": "Modes", hidden: true },
     scopeSwitch(), modeKeys(() => close()));
+  const triggers = [btn, key];
   const outside = (e) => {
     if (!pop.isConnected) return document.removeEventListener("pointerdown", outside, true);
-    if (!pop.contains(e.target) && !btn.contains(e.target)) close();
+    if (!pop.contains(e.target) && !triggers.some((t) => t.contains(e.target))) close();
   };
+  const expanded = (on) => { key.setAttribute("aria-expanded", String(on)); btn.classList.toggle("on", on); key.classList.toggle("lit", on); };
   const open = () => {
     pop.hidden = false;
-    btn.setAttribute("aria-expanded", "true");
+    expanded(true);
     document.addEventListener("pointerdown", outside, true);
   };
   function close(focus = false) {
     pop.hidden = true;
-    btn.setAttribute("aria-expanded", "false");
+    expanded(false);
     document.removeEventListener("pointerdown", outside, true);
     if (focus) ta.focus();
   }
-  btn.addEventListener("click", () => {
+  for (const t of triggers) t.addEventListener("click", () => {
     if (!pop.hidden) return close(true);
     open();
     $(".scope-switch [aria-checked=true]", pop)?.focus();
@@ -1803,7 +1808,7 @@ function modesMenu(ta) {
     open();
     requestAnimationFrame(() => $(".scope-switch [aria-checked=true]", pop)?.focus());
   }
-  return { btn, pop };
+  return { btn, key, pop };
 }
 
 function composeBox(placeholder, onSend, { modes: withModes = false } = {}) {
@@ -1831,7 +1836,7 @@ function composeBox(placeholder, onSend, { modes: withModes = false } = {}) {
     draftTyped(ta);                                 // sent: the box empties on the other devices too
     if (slash) slash.run(spoken); else onSend(q, spoken);
     send.classList.toggle("ghost", empty());
-  } }, menu, modes ? modes.pop : null, tray, h("div", { class: "opline" }, modes ? modes.btn : h("span", { class: "mark", "aria-hidden": "true" }, "✦"),
+  } }, menu, tray, h("div", { class: "opline" }, modes ? modes.btn : h("span", { class: "mark", "aria-hidden": "true" }, "✦"),
     ta, attachButton(), micOk() ? dictateButton(ta) : null, send));
   const images = (list) => [...(list || [])].filter((f) => f.type.startsWith("image/"));
   ta.addEventListener("paste", (e) => { const fs = images(e.clipboardData && e.clipboardData.files); if (fs.length) { e.preventDefault(); attachPhotos(fs); } });
@@ -1862,6 +1867,7 @@ function composeBox(placeholder, onSend, { modes: withModes = false } = {}) {
   if (ta.value) requestAnimationFrame(() => { if (ta.isConnected) autosize(); });
   requestAnimationFrame(() => { if (tray.isConnected) drawTray(); });      // (once the box is in the page)
   ta.addEventListener("blur", () => { menu.hidden = true; ta.setAttribute("aria-expanded", "false"); if (DRAFT.composing) { DRAFT.composing = false; draftKick(); } });
+  form.modes = modes;           // (the panel puts its key beside Text | Voice and its list above the Ask area)
   ta.addEventListener("keydown", (e) => {
     if (!menu.hidden && shown.length) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pick = (pick + (e.key === "ArrowDown" ? 1 : shown.length - 1)) % shown.length; slashMenu(); return; }

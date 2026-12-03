@@ -210,12 +210,14 @@ The scope switch and the action buttons (TUT-006, TUT-007) show above the thread
 question. As soon as the thread has one (typed, a mode, a slash command, from another device, or a chat opened with
 messages) they are hidden, giving the room to the chat; **New chat** brings them back.
 
-**TUT-034 · ✦ Modes on the Ask line.**
-In the open panel the ✦ at the start of the Ask box is a button, **Modes**. It opens a list above the box holding
-the scope switch and the same nine actions (same labels, same results as TUT-007). Choosing an action closes the
+**TUT-034 · ✦ Modes beside Text | Voice.**
+In the open panel a **✦ Modes** button sits at the right end of the row holding the Text | Voice switch, just above
+the Ask box (the ✦ at the start of the Ask box opens it too). It opens a list above the Ask area, leaving the
+button visible (lit while the list is open; clicking it again closes the list), holding the scope switch and the
+same nine actions (same labels, same results as TUT-007). Choosing an action closes the
 list and runs it. Changing the scope there keeps the list open (with the new choice). Keys pressed while in the
 list stay in it (they don't change slide or open the reading view); Esc or a click elsewhere closes it, Esc putting
-the cursor back in the Ask box. In the closed ask bar the ✦ is only a mark.
+the cursor back in the Ask box. In the closed ask bar there is no Modes button and the ✦ is only a mark.
 
 ---
 

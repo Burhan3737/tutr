@@ -124,8 +124,8 @@ Before you start · Cheat sheet. Each works on one slide or the whole deck, and 
 the format of the course's real assessments.
 
 A new chat opens with the modes laid out as buttons. Once you start talking, they fold away so the conversation
-gets the room, and stay one click away behind the **✦** at the start of the Ask box (or type `/` for the same list,
-with your own words after the command: `/explain using a bank queue`).
+gets the room, and stay one click away behind the **✦ Modes** button just above the Ask box (or type `/` for the
+same list, with your own words after the command: `/explain using a bank queue`).
 
 ![A worked example on the DFS code slide](docs/screenshots/worked-example.png)
 

@@ -695,6 +695,23 @@ test.describe('compact modes', () => {
     expect(await hub.calls('^chat:quiz$')).toHaveLength(1);
   });
 
+  test('TUT-034 the Modes key sits beside Text | Voice and stays visible over the open list; the ✦ in the box opens it too', async ({ page }) => {
+    await openPanel(page);
+    await askAndSettle(page, 'First question');
+    const answersSwitch = page.getByRole('radiogroup', { name: 'Answers' });
+    const [sw, key] = [(await answersSwitch.boundingBox())!, (await modesBtn(page).boundingBox())!];
+    expect(Math.abs((sw.y + sw.height / 2) - (key.y + key.height / 2))).toBeLessThan(4);   // the same row
+    expect(key.x).toBeGreaterThan(sw.x + sw.width);
+    await modesBtn(page).click();
+    await expect(modes(page)).toBeVisible();
+    await modesBtn(page).click();                     // (not covered by the list: a second click closes it)
+    await expect(modes(page)).toBeHidden();
+    await expect(askBox(page)).toBeFocused();
+    await page.locator('#tutor .opline .modes-btn').click(); // locator: markup hook (the ✦ at the start of the box)
+    await expect(modes(page)).toBeVisible();
+    await expect(modesBtn(page)).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('TUT-034 the scope switch inside Modes keeps it open; keys stay in it; Esc and a click outside close it', async ({ page }) => {
     await openPanel(page);
     await askAndSettle(page, 'First question');
