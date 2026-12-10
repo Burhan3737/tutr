@@ -100,12 +100,16 @@ function svgImage(src) {
 
 let mermaidLoading = null;
 function mermaidSetup() {
+  const cs = getComputedStyle(document.documentElement);
+  const tok = (k, fb) => cs.getPropertyValue(k).trim() || fb;
   window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", fontFamily: "Archivo YR, Segoe UI, sans-serif",
     themeVariables: visDark()
-      ? { background: "#1D1B18", primaryColor: "#2A2622", primaryBorderColor: "#C9B79B", primaryTextColor: "#EDE6DA", lineColor: "#C0AA8D",
-        secondaryColor: "#2A2622", tertiaryColor: "#1D1B18", fontSize: "14px" }
-      : { background: "#FFFFFF", primaryColor: "#FFFFFF", primaryBorderColor: "#3A2C1E", primaryTextColor: "#20170D", lineColor: "#6B5642",
-        secondaryColor: "#FBF6EC", tertiaryColor: "#FFFFFF", fontSize: "14px" } });
+      ? { background: tok("--window-lit", "#1D1B18"), primaryColor: tok("--paper-2", "#2D251B"), primaryBorderColor: tok("--ink-2", "#C0AA8D"),
+        primaryTextColor: tok("--window-ink", "#EDE6DA"), lineColor: tok("--ink-2", "#C0AA8D"),
+        secondaryColor: tok("--paper-2", "#2D251B"), tertiaryColor: tok("--window-lit", "#1D1B18"), fontSize: "14px" }
+      : { background: tok("--window-lit", "#FFFFFF"), primaryColor: tok("--window-lit", "#FFFFFF"), primaryBorderColor: tok("--ink", "#302318"),
+        primaryTextColor: tok("--window-ink", "#2B2118"), lineColor: tok("--canvas-line", "#6B5642"),
+        secondaryColor: tok("--paper", "#F5E6C9"), tertiaryColor: tok("--window-lit", "#FFFFFF"), fontSize: "14px" } });
 }
 function loadMermaid() {
   if (window.mermaid) return Promise.resolve(window.mermaid);

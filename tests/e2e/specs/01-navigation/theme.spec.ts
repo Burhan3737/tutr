@@ -178,4 +178,62 @@ test.describe('NAV-105 themes', () => {
     await moreBtn(page).click();
     await expect(themeItem(page)).toHaveText(/^Theme\s*Your own$/);
   });
+
+  test('NAV-105 SVG and animation canvases stay legible across dark and light themes and follow the room hue', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await openThemes(page);
+    const probeCanvas = () => page.evaluate(() => {
+      const rgb = (s: string) => s.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const lum = (c: number[]) => {
+        const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const ratio = (a: string, b: string) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      const host = document.createElement('div');
+      host.className = 'ans';
+      host.innerHTML = '<figure class="diagram svg-box"><svg class="cue-svg"><text>x</text></svg></figure>' +
+        '<div class="diagram anim-box"><div class="anim-stage"><svg class="anim-svg"><text>y</text></svg></div></div>';
+      document.body.append(host);
+      const fig = host.querySelector('.svg-box') as HTMLElement;
+      const svgText = host.querySelector('.cue-svg text') as SVGElement;
+      const stage = host.querySelector('.anim-stage') as HTMLElement;
+      const animText = host.querySelector('.anim-svg text') as SVGElement;
+      const svgBg = getComputedStyle(fig).backgroundColor;
+      const svgFill = getComputedStyle(svgText).fill;
+      const stageBg = getComputedStyle(stage).backgroundColor;
+      const animFill = getComputedStyle(animText).fill;
+      host.classList.add('cueing');
+      const cueBg = getComputedStyle(fig).backgroundColor;
+      host.remove();
+      return {
+        svgBg, svgFill, stageBg, animFill, cueBg,
+        svgTextRatio: ratio(svgFill, svgBg),
+        darkStrokeRatio: ratio('rgb(34, 34, 34)', svgBg),
+        cueStrokeRatio: ratio('rgb(34, 34, 34)', cueBg),
+        textOnWhiteRatio: ratio(svgFill, 'rgb(255, 255, 255)'),
+        animTextRatio: ratio(animFill, stageBg === 'rgba(0, 0, 0, 0)' ? svgBg : stageBg),
+      };
+    });
+
+    const canvases = new Map<string, string>();
+    for (const name of ['Day', 'Dusk', 'Cleanroom', 'Night', 'Night, high contrast', 'Graphite', 'Indigo', 'Forest', 'Safelight']) {
+      await radio(page, name).check();
+      await expect(radio(page, name)).toBeChecked();
+      const r = await probeCanvas();
+      canvases.set(name, r.svgBg);
+      expect(r.svgTextRatio, `${name}: SVG text on canvas`).toBeGreaterThanOrEqual(7);
+      expect(r.darkStrokeRatio, `${name}: dark #222 strokes on canvas`).toBeGreaterThanOrEqual(7);
+      expect(r.cueStrokeRatio, `${name}: dark #222 strokes while cueing`).toBeGreaterThanOrEqual(7);
+      expect(r.textOnWhiteRatio, `${name}: SVG text on white node fill`).toBeGreaterThanOrEqual(7);
+      expect(r.animTextRatio, `${name}: anim SVG text on stage`).toBeGreaterThanOrEqual(7);
+    }
+    // Light Day stays pure white; dark themes compute distinct room-tinted canvases (not static).
+    expect(canvases.get('Day')).toBe('rgb(255, 255, 255)');
+    expect(canvases.get('Night')).not.toBe(canvases.get('Indigo'));
+    expect(canvases.get('Night')).not.toBe(canvases.get('Forest'));
+    expect(canvases.get('Night')).not.toBe(canvases.get('Night, high contrast'));
+    const [ir, , ib] = canvases.get('Indigo')!.match(/\d+/g)!.map(Number);
+    expect(ib, 'Indigo canvas shifts blue').toBeGreaterThan(ir);
+  });
 });

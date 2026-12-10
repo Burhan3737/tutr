@@ -198,6 +198,7 @@ const TutrTheme = window.TutrTheme = (() => {
     const PAIRS = [["--ink", "--bay", need.t, 0], ["--ink", "--paper", need.t, 0], ["--ink", "--well", need.t, 0],
       ["--ink-2", "--paper", need.t2, 0], ["--ink-2", "--bay", need.t2, 0], ["--ink-3", "--paper", need.t3, 0],
       ["--key-ink", "--key-bot", 7, 0], ["--key-ink", "--key-top", 7, 0], ["--window-ink", "--window", 7, 0],
+      ["--canvas-ink", "--canvas", need.t, 0], ["--canvas-ink", "--canvas-dim", need.t, 0], ["--canvas-line", "--canvas", need.t2, 0],
       ["--lit-ink", "--lit", 7, 1], ["--band-ink", "--band", 7, 1], ["--lit-strong-ink", "--lit-strong", 7, 1], ["--go-ink", "--go", need.go, 1]];
     for (const [fg, bg, min, moveBg] of PAIRS) {
       if (!single(out[fg] || "") || !single(out[bg] || "")) continue;

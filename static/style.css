@@ -29,6 +29,7 @@
   --go: #C47F12; --go-hi: #E7A443; --go-ink: #302318; --go-glow: rgba(242, 166, 53, .45); --go-bezel: #302318;
   --go-hover: #FFD58A; --go-sheen: rgba(255, 236, 190, .55); --lamp-ring: rgba(120, 70, 0, .38); --ink-ring: rgba(245, 169, 57, .58);
   --window: #F2E1C1; --window-lit: #FFFFFF; --window-ink: #2B2118;
+  --canvas: #FFFFFF; --canvas-dim: #F2E1C1; --canvas-ink: #2B2118; --canvas-line: #6B5642;
   --chuck: #3B2E20; --chuck-hi: #5A4834;
   --fault-bg: #24180E; --fault: #FF5A48; --fault-lamp: #FF4433;
   --pass: #1F7A45; --inkdot: #14100B;
@@ -62,6 +63,7 @@
   --bezel: #0B0806; --bezel-hi: #3A2C1C; --bezel-lo: #000;
   --go: #E3A23A; --go-hi: #FFC766; --go-ink: #18110B; --go-glow: rgba(245, 169, 57, .32); --go-bezel: #000;
   --window: #15120F; --window-lit: #1D1B18; --window-ink: #EDE6DA;
+  --canvas: #E9E3D6; --canvas-dim: #D8CEBC; --canvas-ink: #1E1B16; --canvas-line: #4A4238;
   --chuck: #090604; --chuck-hi: #2A2016;
   --fault-bg: #110B07; --fault: #FF6B57; --fault-lamp: #FF4433;
   --pass: #17663A; --inkdot: #050302;
@@ -559,10 +561,13 @@ p.err, .err { display: flex; align-items: center; gap: 10px; margin: 8px 14px; p
 .diagram { margin: 10px 0 14px; padding: 12px 10px; border-radius: 3px; background: var(--window-lit); position: relative; overflow-x: auto; text-align: center;
   color: var(--window-ink); box-shadow: inset 0 0 0 1px var(--lo-soft), inset 0 2px 6px -3px var(--lo), 0 1px 0 var(--hi); transition: background-color .5s var(--bloom); }
 .diagram svg, .diagram img { max-width: 100%; height: auto; }
-.diagram svg.cue-svg { display: block; margin: 0 auto; color: var(--window-ink); overflow: visible; }
-.diagram svg.cue-svg text { fill: var(--window-ink); font-family: var(--f); }
-/* A drawing shown as an image (notes, an old chat) can't take the window's ink: at night its window is lit pale. */
-:root[data-mode="dark"] .diagram.svg-box:has(> img) { background: #E9E3D6; }
+/* The tutor draws dark ink on white: SVG drawings always sit on the pale canvas (--canvas, computed per theme by theme.js). */
+.diagram.svg-box { background: var(--canvas); color: var(--canvas-ink); }
+.diagram svg.cue-svg { display: block; margin: 0 auto; color: var(--canvas-ink); overflow: visible; }
+.diagram svg.cue-svg text { font-family: var(--f); }
+.diagram svg.cue-svg text:not([fill]) { fill: var(--canvas-ink); }
+
+
 .mermaid-box { font-size: 13px; color: var(--ink-2); min-height: 40px; }
 .mermaid-box svg { color: initial; max-width: 100%; }
 .plot { width: 100%; max-width: 560px; font-family: var(--f); }
@@ -574,7 +579,7 @@ svg.plot .plot-legend { fill: var(--window-ink); font-size: 17px; font-weight: 5
 svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 660; }
 .vis-note { font-size: 13px; color: var(--ink-2); margin: 6px 0 2px; }
 /* Lamp off while a drawing is described: the window is unlit and every part not under the beam is in the room's amber. */
-.ans.cueing .diagram.svg-box { background: var(--window); }
+.ans.cueing .diagram.svg-box { background: var(--canvas-dim); }
 .ans.cueing .cue-svg :is(line, path, polyline, polygon, rect, circle, ellipse, text) { filter: var(--amber-mono); transition: filter .22s var(--bloom); }
 .ans .cue-svg :is(line, path, polyline, polygon, rect, circle, ellipse, text) { transition: filter .22s var(--bloom), opacity .22s var(--bloom); }
 /* Spill: a part already described keeps a little of its colour. */
@@ -582,9 +587,9 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 /* The beam: the named part takes white light and shows its true colour. */
 .ans.cueing .cue-svg .cue-on, .ans.cueing .cue-svg .cue-on * { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px rgba(255, 255, 255, .9)) !important; }
 .ans.cueing .cue-svg .cue-brackets, .ans.cueing .cue-svg .cue-brackets * { filter: none !important; }
-:root[data-mode="dark"] .ans.cueing .cue-svg .cue-on, :root[data-mode="dark"] .ans.cueing .cue-svg .cue-on * { filter: drop-shadow(0 0 3px rgba(255, 248, 235, .55)) !important; }
+
 .ans .cue-hide { opacity: 0 !important; }
-.cue-brackets path { fill: none; stroke: var(--window-ink); stroke-width: 1.6; }
+.cue-brackets path { fill: none; stroke: var(--canvas-ink); stroke-width: 1.6; }
 /* Mermaid parts on cue: the named node takes white light; the rest dim back. */
 .ans.cueing .mermaid-box .cue-part:not(.cue-on):not(:has(.cue-on)):not(.cue-on *), .ans.cueing .cue-dim { opacity: .4; }
 .ans .mermaid-box .cue-on :is(rect, circle, ellipse, polygon, path) { stroke: var(--bk-ink) !important; stroke-width: 2.5px !important; }
@@ -603,17 +608,18 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 .anim-all .anim-scene { position: relative; }
 /* The tutor draws dark ink on white: an animation keeps its own ink, and at night its stage is lit pale (as a drawing
    shown as an image is), so its states use the light palette (anim.js). */
-.anim-svg { display: block; margin: 0 auto; color: #1E1B16; overflow: visible; }
+.anim-svg { display: block; margin: 0 auto; color: var(--canvas-ink); overflow: visible; }
 .anim-svg text { font-family: var(--f); }
-:root[data-mode="dark"] .anim-stage { background: #E9E3D6; border-radius: 3px; padding: 6px 0; }
+.anim-svg text:not([fill]) { fill: var(--canvas-ink); }
+:root[data-mode="dark"] .anim-stage { background: var(--canvas); border-radius: 3px; padding: 6px 0; }
 /* Mermaid draws for the night theme (pale ink, dark boxes): on the pale stage its diagrams take day ink instead. */
-:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box :is(.nodeLabel, .edgeLabel, .label) { color: #1E1B16 !important; }
-:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box text { fill: #1E1B16 !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box :is(.nodeLabel, .edgeLabel, .label) { color: var(--canvas-ink) !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box text { fill: var(--canvas-ink) !important; }
 :root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box g.node:not([class*="anim-s-"]) :is(rect, polygon, circle, ellipse, path) {
-  fill: #fff !important; stroke: #1E1B16 !important; }
-:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box :is(.flowchart-link, .edgePath path) { stroke: #4A4238 !important; }
-:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box marker path { fill: #4A4238 !important; stroke: #4A4238 !important; }
-:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box .edgeLabel { background: #E9E3D6 !important; }
+  fill: #fff !important; stroke: var(--canvas-ink) !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box :is(.flowchart-link, .edgePath path) { stroke: var(--canvas-line) !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box marker path { fill: var(--canvas-line) !important; stroke: var(--canvas-line) !important; }
+:root[data-mode="dark"] :is(.anim-box, .anim-printed) .mermaid-box .edgeLabel { background: var(--canvas) !important; }
 .anim-s-visited { --anim-c: var(--anim-visited); } .anim-s-done { --anim-c: var(--anim-done); }
 .anim-s-good { --anim-c: var(--anim-good); } .anim-s-bad { --anim-c: var(--anim-bad); } .anim-s-muted { --anim-c: var(--anim-muted); }
 :is(.anim-box, .anim-printed) :is(.anim-s-visited, .anim-s-done, .anim-s-good, .anim-s-bad):is(rect, circle, ellipse, polygon),
@@ -623,7 +629,7 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
 :is(.anim-box, .anim-printed) svg.anim-svg :is(.anim-s-visited, .anim-s-done, .anim-s-good, .anim-s-bad) :is(line, path, polyline) { stroke: var(--anim-c) !important; stroke-width: 2.5px; }
 :is(.anim-box, .anim-printed) .anim-s-muted { opacity: .35; }
 :is(.anim-box, .anim-printed) .anim-hide { opacity: 0; }
-:is(.anim-box, .anim-printed) .anim-on { filter: drop-shadow(0 0 2px var(--window-lit)) drop-shadow(0 0 6px var(--anim-c, var(--bk-ink))); }
+:is(.anim-box, .anim-printed) .anim-on { filter: drop-shadow(0 0 2px var(--canvas)) drop-shadow(0 0 6px var(--anim-c, var(--canvas-ink))); }
 :is(.anim-box, .anim-printed) .anim-on :is(rect, circle, ellipse, polygon), :is(.anim-box, .anim-printed) .anim-on:is(rect, circle, ellipse, polygon, line, path) { stroke-width: 3px !important; }
 :is(.anim-box, .anim-printed) :is(rect, circle, ellipse, polygon, line, path, text, g) { transition: fill .25s var(--bloom), stroke .25s var(--bloom), opacity .25s var(--bloom), filter .25s var(--bloom); }
 .anim-cap { margin: 8px 0 4px; font-size: 14px; min-height: 1.4em; }
@@ -641,6 +647,7 @@ svg.plot .plot-title { fill: var(--window-ink); font-size: 19px; font-weight: 66
   -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .msg-a .spoken:not(.snt) { background: var(--band); color: var(--band-ink); box-shadow: 0 0 0 4px var(--band), 0 0 22px 6px var(--band-glow) !important; border-radius: 3px; }
 .msg-a .diagram.spoken { background: var(--window-lit); }
+.msg-a .diagram.svg-box.spoken { background: var(--canvas); }
 
 /* ================================================================ 13. the ask area, compose, voice and dictation */
 .ask-area { flex: none; padding: 10px 12px 12px; box-shadow: inset 0 1px 0 var(--rule); background: var(--paper); display: flex; flex-direction: column; gap: 8px; }
