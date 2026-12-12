@@ -252,6 +252,7 @@ async function route() {
 // Course → topics → decks (with state dots); the open deck lists its slides. Toggle with ☰ or "[".
 
 APP.navOpen = store.get("navOpen", false) && !matchMedia("(max-width: 760px)").matches;
+APP.snCollapsedDeck = null;
 
 function toggleNav(open = !APP.navOpen) {
   APP.navOpen = open;
@@ -295,6 +296,7 @@ async function renderSidenav() {
     try { others = (await allCourses()).filter((c) => !ids.includes(c.id)); } catch { /* the switcher is optional */ }
   }
   const here = APP.deck && p.c === APP.deck.course && p.d === APP.deck.tag ? APP.deck : null;
+  if (!here || APP.snCollapsedDeck !== `${here.course}\0${here.tag}`) APP.snCollapsedDeck = null;
   const parts = [];
   for (const c of courses) {
     parts.push(h("a", { class: "sn-course" + (p.c === c.id && !p.d ? " here" : ""), href: `#c=${encodeURIComponent(c.id)}` },
@@ -319,7 +321,7 @@ async function renderSidenav() {
         "aria-current": ids.includes(c.id) ? "page" : null }, c.code))));
   }
   nav.replaceChildren(...parts);
-  const cur = $(".sn-slide.here", nav) || $(".sn-deck.here", nav);
+  const cur = $(".sn-slides:not([hidden]) .sn-slide.here", nav) || $(".sn-deck.here", nav);
   if (cur) cur.scrollIntoView({ block: "center" });
 }
 
@@ -337,24 +339,32 @@ function swatch(course, d, { title = null, due = 0 } = {}) {
     due ? h("i", { class: "mini-ink" }) : null);
 }
 
-// A deck's sidebar link, plus its slide list when it's the open deck.
+// A deck's sidebar link, plus its collapsible slide list when it's the open deck.
 function sidenavDeck(c, d, here) {
   const isHere = here && here.tag === d.tag && here.course === c.id;
-  const out = [h("a", { class: "sn-deck" + (isHere ? " here" : ""), href: `#c=${encodeURIComponent(c.id)}&d=${encodeURIComponent(d.tag)}&s=${d.last || 1}`,
-    title: `${d.title} · ${stateLabel(d.state)}` },
-    swatch(c.id, d), h("span", { class: "sn-tag" }, d.tag), h("span", { class: "sn-title" }, d.title),
-    h("span", { class: "chip week" }, `W${d.week}`))];
-  if (isHere) {
-    const list = h("ol", { class: "sn-slides" });
-    for (const s of here.slides_text) {
-      list.append(h("li", {}, h("a", { class: "sn-slide" + (s.n === APP.n ? " here" : ""), "data-n": String(s.n),
-        href: `#c=${encodeURIComponent(c.id)}&d=${encodeURIComponent(d.tag)}&s=${s.n}`,
-        onclick: (e) => { if (APP.deck === here) { e.preventDefault(); APP.n = s.n; showSlide(); if (APP.tutor === "open") updateTutorWhere(); else updateComposeHint(); if (isPhone()) toggleNav(false); } } },
-        h("span", { class: "sn-n" }, String(s.n)), s.title || `Slide ${s.n}`)));
-    }
-    out.push(list);
+  const cells = [swatch(c.id, d), h("span", { class: "sn-tag" }, d.tag), h("span", { class: "sn-title" }, d.title),
+    h("span", { class: "chip week" }, `W${d.week}`)];
+  const title = `${d.title} · ${stateLabel(d.state)}`;
+  if (!isHere) {
+    return [h("a", { class: "sn-deck", href: `#c=${encodeURIComponent(c.id)}&d=${encodeURIComponent(d.tag)}&s=${d.last || 1}`, title }, ...cells)];
   }
-  return out;
+  const key = `${c.id}\0${d.tag}`;
+  const collapsed = APP.snCollapsedDeck === key;
+  const list = h("ol", { class: "sn-slides", hidden: collapsed });
+  for (const s of here.slides_text) {
+    list.append(h("li", {}, h("a", { class: "sn-slide" + (s.n === APP.n ? " here" : ""), "data-n": String(s.n),
+      href: `#c=${encodeURIComponent(c.id)}&d=${encodeURIComponent(d.tag)}&s=${s.n}`,
+      onclick: (e) => { if (APP.deck === here) { e.preventDefault(); APP.n = s.n; showSlide(); if (APP.tutor === "open") updateTutorWhere(); else updateComposeHint(); if (isPhone()) toggleNav(false); } } },
+      h("span", { class: "sn-n" }, String(s.n)), s.title || `Slide ${s.n}`)));
+  }
+  const btn = h("button", { class: "sn-deck here", type: "button", "aria-expanded": String(!collapsed), title,
+    onclick: () => {
+      const next = !list.hidden;
+      list.hidden = next;
+      btn.setAttribute("aria-expanded", String(!next));
+      APP.snCollapsedDeck = next ? key : null;
+    } }, ...cells);
+  return [btn, list];
 }
 
 // Keep the highlighted slide in step with the viewer without rebuilding the sidebar.
@@ -363,7 +373,7 @@ function markSidenavSlide(n) {
   if (!nav || nav.hidden) return;
   let cur = null;
   $$(".sn-slide", nav).forEach((a) => { const on = +a.dataset.n === n; a.classList.toggle("here", on); if (on) cur = a; });
-  if (cur) cur.scrollIntoView({ block: "nearest" });
+  if (cur && !cur.closest(".sn-slides")?.hidden) cur.scrollIntoView({ block: "nearest" });
 }
 
 $("#nav-btn").addEventListener("click", () => toggleNav());
@@ -429,7 +439,7 @@ let FLIP = null, GHOST = null;
 document.addEventListener("click", (e) => {
   const row = e.target.closest?.(".course-row");
   if (row) { const w = $(".wafer-mini", row); FLIP = w ? { href: row.getAttribute("href"), rect: w.getBoundingClientRect(), at: Date.now() } : null; }
-  const die = e.target.closest?.(".wafer-svg a.die, .deck-row, .sn-deck");
+  const die = e.target.closest?.(".wafer-svg a.die, .deck-row, a.sn-deck");
   if (die) { const r = ($(".die-face rect", die) || die).getBoundingClientRect(); GHOST = { rect: r, at: Date.now() }; }
 }, true);
 function flipWafer(id, chuckEl) {

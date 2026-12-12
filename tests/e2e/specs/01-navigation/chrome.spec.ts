@@ -91,6 +91,40 @@ test.describe('NAV-077 topics sidebar (desktop)', () => {
     await expect(current).toHaveText(/^1/);
   });
 
+  test('NAV-077 the open deck slide list can be collapsed and expanded', async ({ page }) => {
+    await page.goto(`/${SD1_HASH}&s=2`);
+    await navBtn(page).click();
+    const nav = sidebar(page);
+    const deckBtn = nav.getByRole('button', { name: /S&D-1\s*Supply and demand 1\s*W1/ });
+    const slides = nav.locator('.sn-slides');                       // locator: markup hook (open deck slide list)
+    await expect(deckBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(slides).toBeVisible();
+
+    await deckBtn.click();
+    await expect(deckBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(slides).toBeHidden();
+
+    // Closing and reopening the sidebar on the same deck keeps it collapsed.
+    await navBtn(page).click();
+    await navBtn(page).click();
+    await expect(deckBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(slides).toBeHidden();
+
+    // Clicking again expands the slides.
+    await deckBtn.click();
+    await expect(deckBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(slides).toBeVisible();
+
+    // Switching to another deck starts its slide list expanded.
+    await deckBtn.click();
+    await expect(slides).toBeHidden();
+    await nav.getByText('Elasticity', { exact: true }).click();
+    await nav.getByRole('link', { name: /EL-1\s*Elasticity deck/ }).click();
+    const elBtn = nav.getByRole('button', { name: /EL-1\s*Elasticity deck/ });
+    await expect(elBtn).toHaveAttribute('aria-expanded', 'true');
+    await expect(nav.locator('.sn-slides')).toBeVisible();
+  });
+
   test.describe('two courses', () => {
     test.use({
       seed: seedWith((hub) => {

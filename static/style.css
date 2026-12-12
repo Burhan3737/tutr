@@ -423,12 +423,16 @@ main:has(> .viewer) { overflow: hidden; }
 .sn-topic[open] > summary::before { rotate: 45deg; }
 .sn-topic > summary span:first-child { flex: 1; min-width: 0; }
 .sn-count { font-weight: 500; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.sn-deck { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px 6px 16px; border-radius: 3px;
+.sn-deck { display: grid; grid-template-columns: 18px auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px 6px 22px; border-radius: 3px;
   text-decoration: none; color: var(--ink); min-height: 36px; }
 .sn-deck .swatch { width: 16px; height: 11px; }
 .sn-tag { font-weight: 650; }
 .sn-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 13px; }
 .sn-deck.here { background: color-mix(in srgb, var(--lit) 55%, transparent); }
+button.sn-deck { width: 100%; border: 0; text-align: left; cursor: pointer; position: relative; }
+button.sn-deck::before { content: ""; position: absolute; left: 9px; width: 5px; height: 5px; border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2); rotate: -45deg; transition: rotate .14s var(--machine); }
+button.sn-deck[aria-expanded="true"]::before { rotate: 45deg; }
+button.sn-deck.here:hover { background: color-mix(in srgb, var(--lit) 70%, transparent); }
 .sn-deck .chip.week { height: 20px; font-size: 13px; padding: 0 5px; }
 .sn-slides { list-style: none; margin: 2px 0 6px; padding: 0 0 0 42px; }
 .sn-slide { display: flex; gap: 10px; padding: 4px 8px; border-radius: 3px; text-decoration: none; color: var(--ink-2); font-size: 13.5px; line-height: 19px; }
