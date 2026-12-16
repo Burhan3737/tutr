@@ -244,7 +244,7 @@ test.describe('NAV-091 usage', () => {
           rec('2026-01-01 10:01:00', 0.5) + '\n' + rec('2026-01-01 10:02:00', 0.25) + '\n');
       }),
     });
-    test('NAV-091 All runs totals and Earlier runs rows that expand to their calls', async ({ page, api }) => {
+    test('NAV-091 All runs first, Earlier runs above This run, and both earlier and current runs collapse/expand', async ({ page, api }) => {
       await askTutor(api);
       await page.goto('/');
       await openMenu(page);
@@ -252,12 +252,28 @@ test.describe('NAV-091 usage', () => {
       const d = usageDlg(page);
       await expect(d).toContainText(/All runs · 2 runs1\.6k tokens · \$0\.76/);
       await expect(d).toContainText('Earlier runs');
+      // Section order: All runs → Earlier runs → This run.
+      const text = await d.innerText();
+      expect(text.indexOf('All runs')).toBeLessThan(text.indexOf('Earlier runs'));
+      expect(text.indexOf('Earlier runs')).toBeLessThan(text.indexOf('This run'));
+      // Earlier run starts collapsed and expands to its calls.
       const run = d.getByRole('button', { name: /^2026-01-01 10:00 · 4 tokens · \$0\.75\s*2 answers ›$/ });
       await expect(run).toHaveAttribute('aria-expanded', 'false');
       await run.click();
       await expect(run).toHaveAttribute('aria-expanded', 'true');
       await expect(d).toContainText('2 tokens · $0.50');
       await expect(d).toContainText('10:01:00 · ask · Demo-Course · Opus 5.5 · 2 s');
+      // Current run starts expanded and collapses/expands on click.
+      const cur = d.getByRole('button', { name: /^This run · since / });
+      const curCall = d.getByText(/\d\d:\d\d:\d\d · [\w:]+ · Demo-Course · Opus 5\.5 · 1 s/);
+      await expect(cur).toHaveAttribute('aria-expanded', 'true');
+      await expect(curCall).toBeVisible();
+      await cur.click();
+      await expect(cur).toHaveAttribute('aria-expanded', 'false');
+      await expect(curCall).toBeHidden();
+      await cur.click();
+      await expect(cur).toHaveAttribute('aria-expanded', 'true');
+      await expect(curCall).toBeVisible();
     });
   });
 

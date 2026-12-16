@@ -422,14 +422,15 @@ computer on while you use it.* Closed with ×.
 **NAV-091 — Usage panel.** **[depends on model calls]**
 - The menu item shows this run's total `<tokens> · <cost>` (e.g. `1.6k · $0.01`), or nothing when no model call
   was made this run.
-- **Usage** opens a dialog titled **Usage**: a total for **This run · since <YYYY-MM-DD HH:MM>** (`<tokens> tokens ·
-  $<cost>`, `<N> answer(s)` · `<k> failed` · `<j> not fully known`, and the split `<a> new · <b> cache read · <c>
-  cache write · <d> out`); if more than one run is on record, the same for **All runs · <N> runs**.
-- Then this run's calls, newest first (up to 500): `<tokens> tokens · <cost>` (prefixed **Failed ·** for a failed
-  attempt; *Tokens unknown* / *cost unknown* when not reported), a line `<time> · <kind> · <course code> · <model
-  label> · <seconds> s`, the token split, and the error text for failures. With none: **No answers yet this run.**
-- Then **Earlier runs**, newest first, each a collapsed row `<run start> · <tokens> tokens · $<cost>` /
-  `<N> answers · <k> failed ›` that expands to that run's calls.
+- **Usage** opens a dialog titled **Usage**:
+  - If more than one run is on record, a total for **All runs · <N> runs** first (`<tokens> tokens · $<cost>`,
+    `<N> answer(s)` · `<k> failed` · `<j> not fully known`, and the split `<a> new · <b> cache read · <c> cache write ·
+    <d> out`), followed by **Earlier runs**, newest first, each a collapsed row `<run start> · <tokens> tokens · $<cost>` /
+    `<N> answers · <k> failed ›` that expands to that run's calls.
+  - Then **This run · since <YYYY-MM-DD HH:MM>** (same total format, starting expanded and collapsible like earlier
+    runs) with this run's calls, newest first (up to 500): `<tokens> tokens · <cost>` (prefixed **Failed ·** for a
+    failed attempt; *Tokens unknown* / *cost unknown* when not reported), a line `<time> · <kind> · <course code> · <model
+    label> · <seconds> s`, the token split, and the error text for failures. With none: **No answers yet this run.**
 - Token numbers: under 1,000 as is, then `1.6k`, `2.3M`. Costs: `$0.00` format, 4 decimals under one cent.
 - Usage history persists across hub restarts (kept with the app's own scratch files, not in the library). A run
   starts when the hub starts.

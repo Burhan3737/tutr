@@ -4617,9 +4617,9 @@ function usageSum(t) { return t.calls || t.failed ? `${kTok(tokTotal(t))} · ${u
 const tokParts = (t) => `${kTok(t.in)} new · ${kTok(t.cache_read)} cache read · ${kTok(t.cache_write)} cache write · ${kTok(t.out)} out`;
 const runWhen = (run) => run.slice(0, 16);
 
-function usageTotal(title, t) {
+function usageTotal(title, t, toggle) {
   const counts = [plural(t.calls, "answer"), t.failed ? `${t.failed} failed` : "", t.unknown ? `${t.unknown} not fully known` : ""];
-  return h("div", { class: "usage-total" },
+  return h(toggle ? "button" : "div", { class: "usage-total", ...(toggle || {}) },
     h("span", { class: "usage-label" }, title),
     h("b", {}, `${kTok(tokTotal(t))} tokens · ${usd(t.cost)}`),
     h("span", {}, counts.filter(Boolean).join(" · ")),
@@ -4643,28 +4643,39 @@ async function showUsage() {
   $("#usage-dlg").showModal();
   const u = await api("/api/usage").catch(() => null);
   if (!u) return body.replaceChildren(h("p", { class: "muted" }, "Couldn't load usage."));
-  body.replaceChildren(
-    usageTotal(`This run · since ${runWhen(u.run)}`, u.this),
-    u.runs.length > 1 ? usageTotal(`All runs · ${plural(u.runs.length, "run")}`, u.all) : null);
-  body.append(...(u.calls.length ? u.calls.map(usageRow) : [h("p", { class: "muted" }, "No answers yet this run.")]));
+  body.replaceChildren();
+  if (u.runs.length > 1) body.append(usageTotal(`All runs · ${plural(u.runs.length, "run")}`, u.all));
   const earlier = u.runs.filter((r) => r.run !== u.run);
-  if (!earlier.length) return;
-  body.append(h("p", { class: "usage-label usage-head" }, "Earlier runs"));
-  for (const r of earlier) {
-    const list = h("div", { class: "usage-calls", hidden: true });
-    const btn = h("button", { class: "usage-run", type: "button", "aria-expanded": "false", onclick: async () => {
-      const open = list.hidden;
-      list.hidden = !open;
-      btn.setAttribute("aria-expanded", String(open));
-      if (!open || list.childElementCount) return;
-      list.append(h("p", { class: "waiting" }, "Loading…"));
-      const got = await api(`/api/usage?run=${encodeURIComponent(r.run)}`).catch(() => null);
-      list.replaceChildren(...(got ? got.calls.map(usageRow) : [h("p", { class: "muted" }, "Couldn't load that run.")]));
-    } },
-      h("b", {}, `${runWhen(r.run)} · ${kTok(tokTotal(r))} tokens · ${usd(r.cost)}`),
-      h("span", {}, [plural(r.calls, "answer"), r.failed ? `${r.failed} failed` : ""].filter(Boolean).join(" · ") + " ›"));
-    body.append(btn, list);
+  if (earlier.length) {
+    body.append(h("p", { class: "usage-label usage-head" }, "Earlier runs"));
+    for (const r of earlier) {
+      const list = h("div", { class: "usage-calls", hidden: true });
+      const btn = h("button", { class: "usage-run", type: "button", "aria-expanded": "false", onclick: async () => {
+        const open = list.hidden;
+        list.hidden = !open;
+        btn.setAttribute("aria-expanded", String(open));
+        if (!open || list.childElementCount) return;
+        list.append(h("p", { class: "waiting" }, "Loading…"));
+        const got = await api(`/api/usage?run=${encodeURIComponent(r.run)}`).catch(() => null);
+        list.replaceChildren(...(got ? got.calls.map(usageRow) : [h("p", { class: "muted" }, "Couldn't load that run.")]));
+      } },
+        h("b", {}, `${runWhen(r.run)} · ${kTok(tokTotal(r))} tokens · ${usd(r.cost)}`),
+        h("span", {}, [plural(r.calls, "answer"), r.failed ? `${r.failed} failed` : ""].filter(Boolean).join(" · ") + " ›"));
+      body.append(btn, list);
+    }
   }
+  const curList = h("div", { class: "usage-calls" },
+    ...(u.calls.length ? u.calls.map(usageRow) : [h("p", { class: "muted" }, "No answers yet this run.")]));
+  const curBtn = usageTotal(`This run · since ${runWhen(u.run)}`, u.this, {
+    type: "button",
+    "aria-expanded": "true",
+    onclick: () => {
+      const open = curList.hidden;
+      curList.hidden = !open;
+      curBtn.setAttribute("aria-expanded", String(open));
+    },
+  });
+  body.append(curBtn, curList);
 }
 
 function showPhoneQr() {
