@@ -402,20 +402,26 @@ function sheetFigure(src) {
   fig.className = "diagram sheet-box";
   fig.append(frame, note, btn);
 
-  // Fit once the page is on screen and the font has loaded; re-zoom whenever its width changes.
+  // Fit once the page is on screen and fonts have loaded; scale visually with transform so layout matches print 1:1.
   let tries = 0;
   const start = () => {
     if (!fig.isConnected) { if (++tries < 600) requestAnimationFrame(start); return; }
-    const font = document.fonts ? document.fonts.load(`${SHEET_MAX}px "Hand"`).catch(() => {}) : Promise.resolve();
+    const font = document.fonts ? document.fonts.load(`${SHEET_MAX}px "Hand"`).then(() => document.fonts.ready).catch(() => {}) : Promise.resolve();
     font.then(() => {
       const size = fitSheet(page, text);
       note.textContent = size < SHEET_MIN + 0.01 && sheetOverflows(page, text)
         ? "This doesn't fit on one side even at the smallest size: cut it down, or split it over two sheets."
         : size < SHEET_READABLE ? `Fits, but small (${size.toFixed(1)} px): hard to copy by hand. Consider cutting it down.`
         : `One A4 side · ${cols} column${cols > 1 ? "s" : ""}`;
-      const zoom = () => { if (frame.clientWidth) page.style.zoom = String(Math.min(1, frame.clientWidth / SHEET_W)); };
-      zoom();
-      if (window.ResizeObserver) new ResizeObserver(zoom).observe(frame);
+      const scale = () => {
+        if (!frame.clientWidth) return;
+        const pw = page.offsetWidth || SHEET_W, ph = page.offsetHeight || SHEET_H;
+        const s = Math.min(1, frame.clientWidth / pw);
+        page.style.transform = s < 1 ? `scale(${s})` : "";
+        frame.style.height = `${Math.ceil(ph * s)}px`;
+      };
+      scale();
+      if (window.ResizeObserver) new ResizeObserver(scale).observe(frame);
     });
   };
   requestAnimationFrame(start);
@@ -426,10 +432,8 @@ function sheetOverflows(page, text) {
   return text.scrollHeight > text.clientHeight + 1 || text.scrollWidth > text.clientWidth + 1;
 }
 
-// The largest font size (in 0.5 px steps) at which the writing fits the page; measured at zoom 1.
+// The largest font size (in 0.5 px steps) at which the writing fits the page.
 function fitSheet(page, text) {
-  const zoom = page.style.zoom;
-  page.style.zoom = "1";
   let lo = SHEET_MIN, hi = SHEET_MAX;
   text.style.fontSize = `${hi}px`;
   if (sheetOverflows(page, text)) {
@@ -441,7 +445,6 @@ function fitSheet(page, text) {
     hi = lo;
   }
   text.style.fontSize = `${hi}px`;
-  page.style.zoom = zoom;
   return hi;
 }
 
@@ -452,7 +455,7 @@ function printSheet(page) {
   root.id = "print-root";
   root.className = "sheet-print-root";
   const copy = page.cloneNode(true);
-  copy.style.zoom = "1";
+  copy.style.transform = "";
   root.append(copy);
   document.body.append(root);
   document.body.classList.add("printing");

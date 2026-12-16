@@ -178,6 +178,36 @@ test.describe('drawings', () => {
     await expect(a).toContainText(/This doesn't fit on one side even at the smallest size|Fits, but small/);
   });
 
+  test('DRW-004 printed sheet matches on-screen column layout', async ({ page, hub }) => {
+    await stubPrint(page);
+    const sections = Array.from({ length: 16 }, (_, i) =>
+      `## Section ${i + 1}\n\n- Formula ${i + 1}: \`f(x) = x + ${i}\` with **key** idea\n- Extra note for section ${i + 1} to fill columns\n- Another bullet for section ${i + 1}`).join('\n\n');
+    const a = await answerWith(page, hub, '```sheet\ntitle: Layout Parity Sheet\ncols: 3\n' + sections + '\n```');
+    await expect(a).toContainText('One A4 side · 3 columns');
+    const colOf = async (sel: string) => page.evaluate((s) => {
+      const root = document.querySelector(s)!;
+      const text = root.querySelector('.sheet-text') as HTMLElement;
+      const tr = text.getBoundingClientRect();
+      const colW = tr.width / 3;
+      return Array.from(text.querySelectorAll('h2, li')).map((el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return {
+          text: el.textContent?.trim(),
+          col: Math.min(2, Math.max(0, Math.floor((r.left - tr.left + 1) / colW))),
+          font: cs.fontFamily,
+        };
+      });
+    }, sel);
+    const screenCols = await colOf('.sheet-box');
+    expect(screenCols.some((x) => x.col === 2)).toBe(true);
+    await a.getByRole('button', { name: 'Print / Save as PDF' }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__printed)).toBe(1);
+    await page.emulateMedia({ media: 'print' });
+    const printCols = await colOf('#print-root.sheet-print-root');
+    expect(printCols).toEqual(screenCols);
+  });
+
   test('DRW-005 an svg drawing appears element by element while the answer streams', async ({ page, hub }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await hub.script([rule('^chat:ask$', {
