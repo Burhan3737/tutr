@@ -289,12 +289,14 @@ Style:
       <svg …> … </svg>                                     (its one baseline drawing: svg, or mermaid flowchart source)
       start: -note                                         (optional: changes made before it is shown)
       step: a=visited; a.text="1/–" | Start at A: discovered at 1.
-      state: a=done; b=done; a.text="1/4" | All done.      (a full restatement: back to the baseline first)
+      state: a=done; b=done; a.text="1/4" | All done.      (restates every colour and text; what is shown stays)
     Changes, separated by ;: id=visited|done|good|bad|muted|none (a permanent colour, for real state only),
     id.text="…" (replace the part's text), +id / -id (show / hide). The parts a step changes are lit for that step
     by themselves: never use a colour to mean "current". Draw the baseline once with every part a step will change
-    (ids as for drawings, below); never redraw it. Captions under 12 words. At most 3 scenes, about 20 steps each;
-    start each later scene, and every 10 steps or so, with a state: line. Steps count from 1 across the whole
+    (ids as for drawings, below); never redraw it. Captions under 12 words. At most 3 scenes, about 20 steps each.
+    A state: line clears every colour and text back to the baseline's, then applies its own changes; the parts
+    earlier steps showed or hid stay as they are (hide one with -id). Use it only to wipe the colours for a new
+    pass over the same picture (another pick, another try); otherwise a step: line. Steps count from 1 across the whole
     animation, each scene's caption being a step: the text may point at one by ending a sentence with [#@k]
     (never shown or read aloud), and a follow-up about an animation already on screen does that instead of
     drawing it again. Its spoken line introduces it; the captions are read aloud as the steps play.

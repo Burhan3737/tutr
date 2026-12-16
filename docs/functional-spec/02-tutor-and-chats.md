@@ -366,7 +366,9 @@ student beyond the in-place note.
 An ```anim block is one drawing that changes step by step. Lines: optional `title:` and `key: state=meaning, …`
 (a legend); `scene: name | caption` starts a scene, followed by its baseline drawing (SVG if it begins with `<svg`,
 otherwise Mermaid); optional `start: changes` (made before the scene shows); then `step: changes | caption` lines,
-or `state: changes | caption` (the same, but back to the baseline first). Changes, separated by `;`: `id=state`
+or `state: changes | caption` (the same, but every colour and text goes back to the baseline's first, the
+`start:` changes included; what earlier steps showed or hid stays, so a picture built up step by step never loses
+its parts). Changes, separated by `;`: `id=state`
 (visited, done, good, bad, muted, none: a colour from the theme that stays until changed), `id.text="…"`, `+id`,
 `-id` (show, hide). Steps count from 1 across the animation, each scene's caption being a step of its own; step k
 is its scene's baseline with every change of that scene up to k. The parts a step changes (and any `[#id]` in its

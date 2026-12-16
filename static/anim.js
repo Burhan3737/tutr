@@ -7,7 +7,7 @@
 //   <svg …> … </svg>                           (the scene's baseline: SVG, or else Mermaid source)
 //   start: -note                               (optional: changes made before the scene is shown)
 //   step: a=visited; a.text="1/–" | Start at A: discovered at 1.
-//   state: a=done; b=done | All done.          (a full restatement: back to the baseline first)
+//   state: a=done; b=done | All done.          (restates colours and text: back to the baseline's; shown parts stay)
 // Changes: id=<state> (a permanent colour), id.text="…", +id (show), -id (hide). The parts a step changes are lit
 // for that step only. Steps count from 1 across the animation; each scene's caption is a step of its own.
 "use strict";
@@ -118,7 +118,7 @@ function animSteps(p) {
 
 // What step k shows: { scene, parts: Map id → { state?, text?, hidden? }, lit: Set of ids }. k = 0 is the first
 // scene's baseline (as step 1, its caption). Step k is its scene's baseline with the start: changes, then every
-// change of the scene's steps up to k (from the latest state: line, which resets to the baseline first).
+// change of the scene's steps up to k (a state: line first puts every colour and text back to the baseline's).
 function frameAt(p, k) {
   const steps = animSteps(p);
   if (!steps.length) return { scene: 0, parts: new Map(), lit: new Set() };
@@ -135,11 +135,15 @@ function frameAt(p, k) {
     }
   };
   apply(sc.start, false);
+  // (a state: line resets colours and text to the baseline's, start: included, and keeps what is shown or hidden:
+  // a build-up animation reveals its parts step by step, and a restatement must never make them vanish again)
+  const startLook = sc.start.filter((c) => c.op !== "show" && c.op !== "hide");
   if (k >= 1) {
-    let from = 0;
-    for (let j = 0; j <= at.step; j++) if (sc.steps[j].reset) from = j;
-    for (let j = from; j <= at.step; j++) {
-      if (sc.steps[j].reset && j === from) { parts.clear(); apply(sc.start, false); }
+    for (let j = 0; j <= at.step; j++) {
+      if (sc.steps[j].reset) {
+        for (const st of parts.values()) { delete st.state; delete st.text; }
+        apply(startLook, false);
+      }
       apply(sc.steps[j].changes, j === at.step);
     }
     if (at.step >= 0) for (const m of String(sc.steps[at.step].caption).matchAll(/\[#([A-Za-z][\w-]{0,40})\]/g)) lit.add(m[1]);

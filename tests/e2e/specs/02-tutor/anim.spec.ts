@@ -55,6 +55,36 @@ test.describe('Running visualizations: the block', () => {
     expect(k7).toEqual({ scene: 1, parts: { A: { state: 'visited' } }, lit: ['A'] });
   });
 
+  test('DRW-009 a state line keeps the parts earlier steps showed; it resets colours and text only', async ({ page }) => {
+    // A build-up animation: start: hides the parts, steps reveal them, a state: line restates the colours. The
+    // revealed parts stay; colours and text go back to the baseline (with start:'s own colours and text).
+    await onPage(page);
+    const src = [
+      'scene: Build | Start empty.',
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle id="u" cx="20" cy="20" r="5"/>' +
+        '<circle id="v" cx="60" cy="20" r="5"/><line id="e" x1="20" y1="20" x2="60" y2="20"/>' +
+        '<text id="t" x="10" y="90">–</text><text id="w" x="50" y="90">–</text></svg>',
+      'start: -u; -v; -e; -w; t.text="k = 2"',
+      'step: +u; +v | Two vertices.',
+      'step: +e; e=bad; t.text="k = 3"; u=good | Join them.',
+      'step: +w | A note.',
+      'state: -w; v=good | Restate: only v picked.',
+    ].join('\n');
+    const f = await page.evaluate((s) => {
+      const w = window as any, p = w.parseAnim(s);
+      return { errors: p.errors, k5: (({ parts, lit }: any) => ({ parts: Object.fromEntries(parts), lit: [...lit].sort() }))(w.frameAt(p, 5)) };
+    }, src);
+    expect(f.errors).toEqual([]);
+    expect(f.k5.parts).toEqual({
+      u: { hidden: false },                     // shown by step 1, kept; its colour reset
+      v: { hidden: false, state: 'good' },      // kept, coloured by the state line
+      e: { hidden: false },                     // shown by step 2, kept; its colour reset
+      t: { text: 'k = 2' },                     // back to start:'s text
+      w: { hidden: true },                      // hidden explicitly by the state line
+    });
+    expect(f.k5.lit).toEqual(['v', 'w']);
+  });
+
   test('DRW-013 a bad change is reported and left out; its step and caption stay', async ({ page }) => {
     await onPage(page);
     const src = DFS_BODY.replace('step: b=done', 'step: a=purple | x1\nstep: zz | x2\nstep: a.text="open | x3\nstep: b=done');
