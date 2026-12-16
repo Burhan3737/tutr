@@ -9,9 +9,11 @@ login — no API key.
 - A course chat spans decks, and each turn's system prompt is its deck's topic: a turn on another topic reopens
   the client (~1 s, and the prompt cache is rebuilt). Turns on one chat hold its turn lock from open to answer,
   so they run one after another and nothing closes a client a turn is using; a warm-up skips a busy chat.
-  The answer's timeout starts once the turn holds the lock. A turn cut short (error, timeout, cancel) closes
-  its client, so the next one resumes the saved conversation instead of reading the rest of that reply; one
-  whose chat was closed (deleted) or the hub shut down meanwhile fails rather than reopening it.
+  The answer's timeouts start once the turn holds the lock: it fails if nothing arrives for IDLE_LIMIT, or
+  if it is still going at TIMEOUT (a long answer that keeps streaming is fine until then). A turn cut short
+  (error, timeout, cancel) closes its client, so the next one resumes the saved conversation instead of
+  reading the rest of that reply; one whose chat was closed (deleted) or the hub shut down meanwhile fails
+  rather than reopening it.
 - Side questions fork the course's chat (`fork_session`): they start from a copy of its conversation, so
   they know what was said, and nothing they say is added to the chat itself.
 - Practice problems and marking are one-off queries, each with its own JSON schema (output_format).
@@ -44,7 +46,9 @@ HERE = Path(__file__).resolve().parent
 WORK = HERE / ".cache"
 PROMPTS = WORK / "prompts"
 MAX_TURNS = 25
-TIMEOUT = 420           # for the answer itself; a chat turn's wait for the one before it doesn't count
+TIMEOUT = 1200          # the cap on the answer itself; a chat turn's wait for the one before it doesn't count
+IDLE_LIMIT = 300        # an answer with nothing new (text, thinking, a look-up) for this long has stopped responding.
+                        # Not shorter: a model can think silently for minutes (160 s seen before a long cheat sheet)
 QUEUE_TIMEOUT = 420     # how long a chat turn waits for the one before it
 IDLE_SECONDS = 600
 
@@ -298,7 +302,19 @@ def _failed(err, stats, last=None):
 async def _consume(stream, emit, cdir, text_out=True, stats=None):
     result, thinking = None, False
     stats = stats if stats is not None else {}
-    async for msg in stream:
+    stats["quiet"] = 0.0        # the longest wait for the next message, in seconds
+    it = aiter(stream)
+    while True:
+        waited = time.time()
+        try:
+            msg = await asyncio.wait_for(anext(it), IDLE_LIMIT)
+        except StopAsyncIteration:
+            break
+        except (asyncio.TimeoutError, TimeoutError):
+            stats["idle"] = True
+            raise EngineError("Claude stopped responding. Try again.", 504)
+        finally:
+            stats["quiet"] = max(stats["quiet"], time.time() - waited)
         if isinstance(msg, StreamEvent):
             ev = msg.event or {}
             if ev.get("type") == "message_start":
@@ -458,9 +474,13 @@ def run(cdir, system, prompt, *, model, web=True, schema=None, chat_key=None, se
     try:
         res, used = fut.result(QUEUE_TIMEOUT + TIMEOUT + 30)
     except EngineError as e:
+        if log and stats.get("idle"):
+            log(f"{label} idle: nothing from Claude for {IDLE_LIMIT}s after {int(time.time() - t0)}s")
         raise _failed(e, stats)
     except (asyncio.TimeoutError, TimeoutError):
         fut.cancel()
+        if log:
+            log(f"{label} timed out: still answering after {int(time.time() - t0)}s (cap {TIMEOUT}s)")
         raise _failed(EngineError("That took too long. Try again.", 504), stats)
     except Exception as e:
         if log:
@@ -480,6 +500,7 @@ def run(cdir, system, prompt, *, model, web=True, schema=None, chat_key=None, se
         raise _failed(EngineError("Claude's answer came back in the wrong shape. Try again."), stats, used)
     if log:
         first = f" first={int((stats['first'] - t0) * 1000)}" if "first" in stats else ""
+        first += f" quiet={int(stats['quiet'] * 1000)}" if "quiet" in stats else ""
         log(f"{label} engine=sdk model={model} turns={res.num_turns} denied={len(res.permission_denials or [])} "
             f"ms={ms}{first} cost={used['cost']:.4f} {tokens_text(used['tokens'])}")
     return {"text": res.result or "", "json": res.structured_output, "session": res.session_id, "ms": ms,

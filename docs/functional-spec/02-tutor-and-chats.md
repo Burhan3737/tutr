@@ -268,9 +268,15 @@ The error shown is the tutor's own message when it gives one, e.g. "That took to
 answer. Check that Claude Code is signed in, then try again.", "Claude ran out of look-up steps. Try a narrower
 question.", "Claude reported an error. Try again in a moment.", "Claude's answer came back in the wrong shape. Try
 again.", "The last answer in this chat is still coming. Try again in a moment.", "That chat was deleted while it was
-answering."; otherwise "Something went wrong. Try again.". If the hub cannot be reached: "The hub isn't responding.
-Start it again with start.bat, then retry."; if the answer stream ends without completing: "The answer was cut
-off. Try again."
+answering.", "Claude stopped responding. Try again."; otherwise "Something went wrong. Try again.". If the hub cannot
+be reached: "The hub isn't responding. Start it again with start.bat, then retry."; if the answer stream ends without
+completing: "The answer was cut off. Try again."
+
+**ERR-006 · How long an answer may take.**
+An answer that keeps arriving (text, thinking, look-ups) is not cut off, however long it is, up to 20 minutes; then it
+fails with "That took too long. Try again.". An answer from which nothing new arrives for 5 minutes fails sooner, with
+"Claude stopped responding. Try again." (OpenCode models: "OpenCode stopped responding. Try again."). Waiting
+behind the chat's previous answer doesn't count towards either.
 
 **ERR-003 · Photos come back after a failed question.**
 Photos attached to a question that fails are put back in the Ask box (on every device).

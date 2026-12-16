@@ -35,6 +35,7 @@ SSE_TIMEOUT = 3600
 
 EngineError = engine.EngineError
 TIMEOUT = engine.TIMEOUT
+IDLE_LIMIT = engine.IDLE_LIMIT
 QUEUE_TIMEOUT = engine.QUEUE_TIMEOUT
 
 _NOOP = lambda kind, data: None
@@ -210,6 +211,7 @@ class _Turn:
         self.parts = []
         self.thinking_said = False
         self.started = time.time() * 1000
+        self.seen = time.time()         # the last event for this session (the idle limit counts from it)
 
     def text(self, delta):
         self.parts.append(delta)
@@ -277,6 +279,7 @@ def _dispatch(ev):
         turn = _TURNS.get(sid)
     if not turn:
         return
+    turn.seen = time.time()
     if ty == "session.text.delta":
         turn.text(str(d.get("delta") or ""))
     elif ty == "session.reasoning.started":
@@ -463,7 +466,12 @@ def _answer(sid, prompt, cdir, emit):
         while not turn.done.is_set():
             if time.time() >= deadline:
                 _http("POST", f"/api/session/{sid}/interrupt", timeout=10)
+                _log(f"timed out: still answering after {TIMEOUT}s")
                 raise EngineError("That took too long. Try again.", 504)
+            if time.time() - turn.seen >= IDLE_LIMIT:
+                _http("POST", f"/api/session/{sid}/interrupt", timeout=10)
+                _log(f"idle: nothing from OpenCode for {IDLE_LIMIT}s")
+                raise EngineError("OpenCode stopped responding. Try again.", 504)
             turn.done.wait(0.5)
             if turn.done.is_set():
                 break
