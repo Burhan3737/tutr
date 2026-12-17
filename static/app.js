@@ -245,7 +245,7 @@ async function route() {
     if (token !== routeToken) return;
     main.replaceChildren(h("div", { class: "page fault" }, h("p", { class: "err" }, e.message)));   // a fault readout on the bay
   }
-  if (token === routeToken) renderSidenav();
+  if (token === routeToken) { renderSidenav(); applyTopChrome(); }
 }
 
 // ------------------------------------------------------------ topics sidebar
@@ -1057,6 +1057,16 @@ function setTutor(mode) {
 // Zoom scales the text and the page with it; "Fit width" drops the grey margins so the page fills the screen.
 const READ_ZOOMS = [0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
 
+function setReadAsk(open) {
+  APP.readAskOpen = !!open;
+  $(".viewer")?.classList.toggle("read-ask-open", APP.readAskOpen);
+}
+
+function shouldKeepReadAskOpen() {
+  const ta = $("#ask-input");
+  return APP.view === "voice" || !!(ta && ta.value.trim()) || !!$(".ask-photos")?.children.length || (typeof DICT !== "undefined" && DICT.state !== "idle");
+}
+
 function applyReading() {
   const on = APP.tutor === "open" && store.get("reading", false);
   const v = $(".viewer");
@@ -1064,11 +1074,19 @@ function applyReading() {
     v.classList.toggle("reading", on);
     v.classList.toggle("read-wide", on && store.get("readWide", false));
     v.style.setProperty("--rz", store.get("readZoom", 1));
+    if (on) {
+      if (shouldKeepReadAskOpen()) APP.readAskOpen = true;
+      v.classList.toggle("read-ask-open", !!APP.readAskOpen);
+    } else {
+      APP.readAskOpen = false;
+      v.classList.remove("read-ask-open");
+    }
   }
   $("#read-btn")?.setAttribute("aria-pressed", String(on));
   $("#read-wide")?.setAttribute("aria-pressed", String(store.get("readWide", false)));
   const z = $("#read-zoom");
   if (z) z.textContent = `${Math.round(store.get("readZoom", 1) * 100)}%`;
+  applyTopChrome();
 }
 
 // Re-lays out the chat while keeping the reader at the same place in it.
@@ -1235,7 +1253,10 @@ function renderTutor() {
   }
   setTutor("open");
   // Open: the station beside the stage, honey paper in a dark bezel.
-  const compose = composeBox(composeHint(), (q, spoken) => tutorAsk(replyMode(), q, { spoken }), { modes: true });
+  const compose = composeBox(composeHint(), (q, spoken) => {
+    if ($(".viewer.reading") && APP.view !== "voice") setReadAsk(false);
+    tutorAsk(replyMode(), q, { spoken });
+  }, { modes: true });
   t.replaceChildren(h("div", { class: "panel" },
     h("div", { class: "panel-head" }, h("h2", {}, "Tutor"), h("span", { class: "muted small", id: "tutor-where" }), readTools(),
       h("button", { class: "link quiet new-chat", type: "button", id: "read-btn", title: "Reading view: the chat as full-width pages, like a PDF (R)", onclick: toggleReading }, "Read"),
@@ -1249,8 +1270,13 @@ function renderTutor() {
     // The modes, as a grid while the chat is empty (CSS hides it once the thread has a question); after that the
     // ✦ Modes key beside Text | Voice opens the same list above the Ask box (composeBox).
     h("div", { class: "panel-actions" }, scopeSwitch(), modeKeys()),
-    h("div", { class: "thread", id: "thread", "aria-live": "polite", tabindex: "-1" }),
-    h("div", { class: "ask-area" }, compose.modes.pop, h("div", { class: "ask-tools" }, viewSwitch(), compose.modes.key), compose, voiceRow())));
+    h("div", { class: "thread", id: "thread", "aria-live": "polite", tabindex: "-1",
+      onclick: (e) => { if ($(".viewer.reading.read-ask-open") && !shouldKeepReadAskOpen() && !e.target.closest("button, a")) setReadAsk(false); } }),
+    h("div", { class: "ask-area" }, compose.modes.pop, h("div", { class: "ask-tools" }, viewSwitch(), compose.modes.key,
+      h("button", { class: "icon-btn read-ask-hide", type: "button", title: "Hide Ask box", "aria-label": "Hide Ask box", onclick: () => setReadAsk(false) }, "▾")), compose, voiceRow()),
+    h("button", { class: "read-ask-pill", id: "read-ask-pill", type: "button", title: "Ask a follow-up ( / )",
+      onclick: () => { setReadAsk(true); $("#ask-input")?.focus(); } },
+      h("span", { class: "mark", "aria-hidden": "true" }, "✦"), "Ask a follow-up…")));
   fillVoices();
   voiceSet(VOICE.state);
   if (APP.view === "voice") warmOnce();       // Voice reads answers aloud: the voice loads meanwhile
@@ -4453,7 +4479,67 @@ function currentCourseId() {
   return p.c || p.review || (APP.session && APP.session.course) || (APP.home && APP.home.suggested) || null;
 }
 
+// ---------- collapsible top chrome (auto-hidden in Read Mode, opt-in in slide viewer)
+
+let topPeekTimer = 0;
+
+function setTopPeek(on) {
+  clearTimeout(topPeekTimer);
+  if (!document.body.classList.contains("top-hidden")) {
+    document.body.classList.remove("top-peek");
+    return;
+  }
+  document.body.classList.toggle("top-peek", !!on);
+}
+
+function scheduleTopHide() {
+  clearTimeout(topPeekTimer);
+  topPeekTimer = setTimeout(() => {
+    const ct = $("#chrome-top");
+    if (!$("#menu").hidden) return;
+    if (ct && (ct.matches(":hover") || ct.contains(document.activeElement))) return;
+    if ($("#chrome-hover")?.matches(":hover")) return;
+    setTopPeek(false);
+  }, 240);
+}
+
+function applyTopChrome() {
+  const inViewer = !!$(".viewer");
+  const reading = !!$(".viewer.reading");
+  const pin = $("#top-pin-btn");
+  if (pin) pin.hidden = !inViewer;
+  const hidden = inViewer && (reading ? !store.get("readTopPinned", false) : store.get("topHidden", false));
+  const wasHidden = document.body.classList.contains("top-hidden");
+  document.body.classList.toggle("top-hidden", hidden);
+  if (!hidden) setTopPeek(false);
+  if (pin) {
+    const lbl = hidden ? "Pin top bar open" : "Auto-hide top bar";
+    pin.title = lbl;
+    pin.setAttribute("aria-label", lbl);
+    pin.setAttribute("aria-pressed", String(hidden));
+  }
+  if (wasHidden !== hidden && inViewer && !reading) requestAnimationFrame(fitSlide);
+}
+
+function toggleTopChrome() {
+  if ($(".viewer.reading")) store.set("readTopPinned", !store.get("readTopPinned", false));
+  else if ($(".viewer")) store.set("topHidden", !store.get("topHidden", false));
+  applyTopChrome();
+}
+
+$("#top-pin-btn")?.addEventListener("click", toggleTopChrome);
+$("#chrome-tab")?.addEventListener("click", (e) => { e.stopPropagation(); setTopPeek(!document.body.classList.contains("top-peek")); });
+$("#chrome-hover")?.addEventListener("mouseenter", () => setTopPeek(true));
+$("#chrome-top")?.addEventListener("mouseenter", () => setTopPeek(true));
+$("#chrome-top")?.addEventListener("mouseleave", scheduleTopHide);
+$("#chrome-top")?.addEventListener("focusin", () => setTopPeek(true));
+$("#chrome-top")?.addEventListener("focusout", scheduleTopHide);
+document.addEventListener("click", (e) => {
+  if (document.body.classList.contains("top-peek") && !e.target.closest("#chrome-top, #chrome-tab, #menu")) setTopPeek(false);
+});
+
 function openMenu() {
+  if (document.body.classList.contains("top-hidden")) setTopPeek(true);
   const m = $("#menu");
   const cid = currentCourseId();
   const c = cid && APP.courses[cid];
@@ -4466,7 +4552,7 @@ function openMenu() {
   m.hidden = false;
   $("#menu-btn").setAttribute("aria-expanded", "true");
 }
-function closeMenu() { $("#menu").hidden = true; $("#menu-btn").setAttribute("aria-expanded", "false"); }
+function closeMenu() { $("#menu").hidden = true; $("#menu-btn").setAttribute("aria-expanded", "false"); if (document.body.classList.contains("top-hidden")) scheduleTopHide(); }
 $("#menu-btn").addEventListener("click", (e) => { e.stopPropagation(); $("#menu").hidden ? openMenu() : closeMenu(); });
 document.addEventListener("click", (e) => { if (!$("#menu").hidden && !e.target.closest("#menu")) closeMenu(); });
 $("#slides-only").addEventListener("change", (e) => { const cid = currentCourseId(); if (cid) store.set(`slidesOnly:${cid}`, e.target.checked); });
@@ -4753,6 +4839,7 @@ document.addEventListener("keydown", (e) => {
     if (APP.zoom) return toggleZoom();
     if (APP.text) return toggleText(false);
     if (APP.tutor === "focus" && !typing) return closePractice();
+    if ($(".viewer.reading.read-ask-open") && typing) { setReadAsk(false); $("#thread")?.focus({ preventScroll: true }); return; }
     if ($(".viewer.reading") && !typing) return toggleReading();
     if (APP.navOpen && isPhone()) return toggleNav(false);
   }
@@ -4761,6 +4848,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey && !e.altKey && APP.tutor === "open") return toggleReading();
   if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && $("#ask-input")) {   // jump to the Ask box, modes listed
     e.preventDefault();
+    if ($(".viewer.reading")) setReadAsk(true);
     const ta = $("#ask-input");
     ta.focus();
     if (!ta.value) { ta.value = "/"; ta.dispatchEvent(new Event("input")); }
